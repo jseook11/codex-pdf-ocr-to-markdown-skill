@@ -1,9 +1,9 @@
 # Implementation Notes
 
-## pdf-vision-ocr-batch
+## pdf-ocr-to-markdown
 
 - Goal: create a self-contained Codex skill for batch OCR and structural PDF/image analysis.
-- Planned layout: `pdf-vision-ocr-batch/` at the repository root with `SKILL.md`, deterministic helper scripts, prompt templates, and examples.
+- Planned layout: `pdf-ocr-to-markdown/` at the repository root with `SKILL.md`, deterministic helper scripts, prompt templates, and examples.
 - Key constraint: local scripts may render pages, extract PDF text, classify quality, generate prompts, merge outputs, and clean temporary artifacts, but they must not claim automatic vision-model execution unless the surrounding Codex runtime provides image-capable attachment support.
 - Acceptance focus: deterministic output directories, missing-file/error reporting, route classification, documented dry-run behavior, and separation between final deliverables and temporary work.
 - Implemented layout: `SKILL.md`, the requested scripts plus setup automation, four route prompt templates, example input/output-tree files, and a tiny sample PDF for dry-run validation.
@@ -13,7 +13,7 @@
 
 ### Completion audit
 
-- Objective deliverable: new Codex skill directory `pdf-vision-ocr-batch/` with valid `SKILL.md`, scripts, prompts, examples, and self-contained workflow documentation.
+- Objective deliverable: new Codex skill directory `pdf-ocr-to-markdown/` with valid `SKILL.md`, scripts, prompts, examples, and self-contained workflow documentation.
 - File checklist: `SKILL.md`, six requested scripts, four prompt templates, `examples/example_input.md`, `examples/expected_output_tree.md`, `examples/sample_text.pdf`, and `agents/openai.yaml` exist.
 - Workflow checklist: `SKILL.md` documents batch input validation, run directories, PDF text extraction, rendering, page classification, route selection, page prompts/output generation, merge, summary reports, cleanup, dependency guidance, dry-run, and vision-runtime limitations.
 - Routing checklist: `scripts/classify_pages.py` implements deterministic `text_quality`, `visual_density`, route mapping, route reasons, warnings, forced full-vision, and image-input routing.

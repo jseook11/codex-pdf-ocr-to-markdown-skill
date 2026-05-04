@@ -9,7 +9,7 @@ from unittest.mock import patch
 
 
 ROOT = Path(__file__).resolve().parents[1]
-BATCH_OCR_PATH = ROOT / "pdf-vision-ocr-batch" / "scripts" / "batch_ocr.py"
+BATCH_OCR_PATH = ROOT / "pdf-ocr-to-markdown" / "scripts" / "batch_ocr.py"
 
 
 def load_batch_ocr():

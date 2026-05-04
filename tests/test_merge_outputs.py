@@ -6,7 +6,7 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
-MERGE_OUTPUTS_PATH = ROOT / "pdf-vision-ocr-batch" / "scripts" / "merge_outputs.py"
+MERGE_OUTPUTS_PATH = ROOT / "pdf-ocr-to-markdown" / "scripts" / "merge_outputs.py"
 
 
 def load_merge_outputs():

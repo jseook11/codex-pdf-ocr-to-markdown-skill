@@ -1,9 +1,9 @@
 ---
-name: pdf-vision-ocr-batch
+name: pdf-ocr-to-markdown
 description: OCR PDFs/images into separate Markdown/JSON outputs. Preserve originals; never create or modify PDFs. Use bundled scripts, not ad hoc OCR code. Mark visual pages pending unless images are actually inspected.
 ---
 
-# PDF Vision OCR Batch
+# PDF OCR to Markdown
 
 Use this skill when the user provides PDFs or images and wants Codex to handle OCR, routing, visual-structure analysis, and final Markdown/JSON deliverables.
 
@@ -16,7 +16,7 @@ The default user experience should be: user gives files, Codex runs the bundled 
 If the user asks Codex to OCR/analyze files, do not make them choose pipeline steps. From the user's current working directory, run the bundled script by absolute path:
 
 ```bash
-python3 /path/to/pdf-vision-ocr-batch/scripts/batch_ocr.py file1.pdf file2.pdf image1.png --auto-install-deps
+python3 /path/to/pdf-ocr-to-markdown/scripts/batch_ocr.py file1.pdf file2.pdf image1.png --auto-install-deps
 ```
 
 For Korean/English documents, the default language hint is already `kor+eng`. Only add options when the user asks for custom output locations, DPI, or work retention. The default internal output root is `.ocr_work/ocr_output`; user-facing outputs are copied next to the source files.
@@ -41,7 +41,7 @@ When a user provides files and says things like "OCR this", "analyze this PDF", 
 2. Run with automatic setup from the user's current working directory, using the absolute path to this skill's script:
 
    ```bash
-   python3 /path/to/pdf-vision-ocr-batch/scripts/batch_ocr.py <files...> --keep-work --auto-install-deps
+   python3 /path/to/pdf-ocr-to-markdown/scripts/batch_ocr.py <files...> --keep-work --auto-install-deps
    ```
 
 3. If dependency installation requires approval in the current environment, request it once and continue after installation. Do not ask the user to manually type pip commands.
@@ -52,7 +52,7 @@ When a user provides files and says things like "OCR this", "analyze this PDF", 
 8. After writing raw page JSON to the expected `raw_agent_outputs/.../page_000N.json`, merge and update sidecar files:
 
    ```bash
-   python3 /path/to/pdf-vision-ocr-batch/scripts/merge_outputs.py \
+   python3 /path/to/pdf-ocr-to-markdown/scripts/merge_outputs.py \
      --run-out-dir .ocr_work/ocr_output/run_YYYYMMDD_HHMMSS \
      --work-run-dir .ocr_work/run_YYYYMMDD_HHMMSS
    ```
@@ -61,7 +61,7 @@ When a user provides files and says things like "OCR this", "analyze this PDF", 
 10. If the user confirms cleanup, run:
 
    ```bash
-   python3 /path/to/pdf-vision-ocr-batch/scripts/cleanup_workdir.py \
+   python3 /path/to/pdf-ocr-to-markdown/scripts/cleanup_workdir.py \
      .ocr_work/run_YYYYMMDD_HHMMSS \
      --out-run-dir .ocr_work/ocr_output/run_YYYYMMDD_HHMMSS \
      --delete-out-run
@@ -126,7 +126,7 @@ or:
 Then refresh merges with the bundled script by absolute path:
 
 ```bash
-python3 /path/to/pdf-vision-ocr-batch/scripts/merge_outputs.py \
+python3 /path/to/pdf-ocr-to-markdown/scripts/merge_outputs.py \
   --run-out-dir .ocr_work/ocr_output/run_YYYYMMDD_HHMMSS \
   --work-run-dir .ocr_work/run_YYYYMMDD_HHMMSS
 ```

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check and install local dependencies for pdf-vision-ocr-batch."""
+"""Check and install local dependencies for pdf-ocr-to-markdown."""
 
 from __future__ import annotations
 
@@ -66,7 +66,7 @@ def write_status(path: str | Path, status: dict[str, Any]) -> None:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Set up local dependencies for pdf-vision-ocr-batch.")
+    parser = argparse.ArgumentParser(description="Set up local dependencies for pdf-ocr-to-markdown.")
     parser.add_argument("--check", action="store_true", help="Only check dependency status")
     parser.add_argument("--install", action="store_true", help="Install missing required Python packages")
     parser.add_argument("--status-json", default=None, help="Optional path to write setup status JSON")
