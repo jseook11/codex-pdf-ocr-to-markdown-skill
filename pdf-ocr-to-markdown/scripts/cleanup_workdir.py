@@ -116,7 +116,7 @@ def main() -> int:
     parser.add_argument(
         "--delete-out-run",
         action="store_true",
-        help="Remove the internal output run directory after sidecar outputs are confirmed",
+        help="Remove the internal output run directory after Markdown sidecar outputs are confirmed",
     )
     parser.add_argument(
         "--force",

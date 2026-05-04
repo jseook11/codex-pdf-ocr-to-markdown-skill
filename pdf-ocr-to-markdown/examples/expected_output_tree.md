@@ -22,17 +22,15 @@
             visual_pass_instructions.md
 ```
 
-Sidecar deliverables are copied next to the source:
+The user-facing Markdown sidecar is copied next to the source:
 
 ```text
 examples/
   sample_text.pdf
   sample_text_ocr.md
-  sample_text_ocr.json
-  sample_text_ocr_quality.md
 ```
 
-Temporary files are written under `.ocr_work/run_YYYYMMDD_HHMMSS/`. Internal merge artifacts are written under `.ocr_work/ocr_output/run_YYYYMMDD_HHMMSS/`. In agent use, ask the user before deleting hidden work artifacts that are not sidecar outputs.
+Temporary files are written under `.ocr_work/run_YYYYMMDD_HHMMSS/`. Internal merge artifacts, including `final.json` and `quality_report.md`, are written under `.ocr_work/ocr_output/run_YYYYMMDD_HHMMSS/`. In agent use, ask the user before deleting hidden work artifacts.
 
 Minimal invocation:
 

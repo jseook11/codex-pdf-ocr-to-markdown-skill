@@ -4,9 +4,9 @@
 ![Skill](https://img.shields.io/badge/Codex-Skill-black)
 ![Status](https://img.shields.io/badge/status-experimental-orange)
 
-A Codex skill for turning PDFs and images into sidecar Markdown, JSON, and quality reports.
+A Codex skill for turning PDFs and images into user-facing Markdown sidecars with internal JSON and quality reports.
 
-The skill preserves source files. It does not add an OCR layer to PDFs, rewrite PDFs, or create searchable replacement PDFs. Instead, it extracts visible or embedded document content into separate outputs such as `<file>_ocr.md`, `<file>_ocr.json`, and `<file>_ocr_quality.md`.
+The skill preserves source files. It does not add an OCR layer to PDFs, rewrite PDFs, or create searchable replacement PDFs. Instead, it extracts visible or embedded document content into `<file>_ocr.md` next to the source, while JSON and quality artifacts stay under the hidden `.ocr_work/` directory.
 
 ## Quick Install
 
@@ -22,8 +22,8 @@ Install the Codex skill from https://github.com/jseook11/codex-pdf-ocr-to-markdo
 - Extracts embedded PDF text when available.
 - Renders pages for visual inspection when layout or OCR quality requires it.
 - Routes pages as `text_only`, `visual_focus`, `verify_text_and_visual`, or `full_vision_ocr`.
-- Produces Markdown, JSON, page artifacts, route reports, and quality reports.
-- Keeps internal run artifacts under `.ocr_work/` and leaves final sidecar files next to the source.
+- Produces a Markdown sidecar, internal JSON, page artifacts, route reports, and quality reports.
+- Keeps internal run artifacts under `.ocr_work/` and leaves only the final Markdown sidecar next to the source.
 - Uses bundled scripts instead of ad hoc OCR code.
 
 ## Requirements
@@ -86,7 +86,7 @@ When a user asks an agent to install this skill from `https://github.com/jseook1
 4. From the installed skill directory, run `python3 scripts/setup_dependencies.py --install`, then `python3 scripts/setup_dependencies.py --check`.
 5. If package installation requires network or pip approval, ask during installation rather than deferring dependency setup to every skill invocation.
 6. Verify that the installed `SKILL.md` exists and its frontmatter contains `name: pdf-ocr-to-markdown`.
-7. Do not copy generated `.ocr_work/`, `*_ocr.md`, `*_ocr.json`, `*_ocr_quality.md`, `__pycache__/`, or `.DS_Store` files.
+7. Do not copy generated `.ocr_work/`, `*_ocr.md`, legacy `*_ocr.json`, legacy `*_ocr_quality.md`, `__pycache__/`, or `.DS_Store` files.
 8. Report the installed path, dependency-check result, and tell the user they can invoke `$pdf-ocr-to-markdown`.
 
 ## Usage
@@ -94,13 +94,13 @@ When a user asks an agent to install this skill from `https://github.com/jseook1
 From Codex:
 
 ```text
-Use $pdf-ocr-to-markdown to OCR these files into Markdown and JSON.
+Use $pdf-ocr-to-markdown to OCR these files into Markdown.
 ```
 
 Examples:
 
 ```text
-Use $pdf-ocr-to-markdown to convert ./docs/sample.pdf into Markdown and JSON sidecar files.
+Use $pdf-ocr-to-markdown to convert ./docs/sample.pdf into a Markdown sidecar file.
 Use $pdf-ocr-to-markdown on these scanned Korean lecture notes. Preserve headings, reading order, and tables when possible.
 ```
 
@@ -119,8 +119,6 @@ For an input named `sample.pdf`, final user-facing files are written next to the
 ```text
 sample.pdf
 sample_ocr.md
-sample_ocr.json
-sample_ocr_quality.md
 ```
 
 Dots inside the source filename are normalized to underscores in generated sidecar names. For example, `sample.v1.pdf` writes `sample_v1_ocr.md`, not `sample.v1.ocr.md`.
@@ -135,7 +133,7 @@ Internal artifacts are written under hidden work directories:
   ocr_output/run_YYYYMMDD_HHMMSS/
 ```
 
-Codex should ask before deleting hidden non-output work files after final sidecars exist.
+Internal `final.json` and `quality_report.md` files are kept under `.ocr_work/ocr_output/run_YYYYMMDD_HHMMSS/files/.../`. Codex should ask before deleting hidden work files after the final Markdown sidecar exists.
 
 ## Vision Honesty
 
@@ -149,6 +147,13 @@ The Python scripts cannot attach page images to a vision-capable model by themse
 - OCR quality depends on scan resolution, page rotation, handwriting quality, and document layout.
 - Complex tables, diagrams, formulas, and handwritten notes may require manual correction.
 - Password-protected or encrypted PDFs must be made readable before processing.
+
+## Future Improvements
+
+- Add a faster mode for frequent use that reduces vision-pass latency.
+- Generate prompts only for pages that actually need visual inspection.
+- Make diagnostic artifacts such as detailed JSON, quality reports, and generated prompts opt-in debug outputs.
+- Support a Markdown-first visual pass so routine OCR tasks do not spend extra time producing structured internal review files.
 
 ## Development
 

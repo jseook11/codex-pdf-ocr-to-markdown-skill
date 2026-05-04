@@ -1,15 +1,15 @@
 ---
 name: pdf-ocr-to-markdown
-description: OCR PDFs/images into separate Markdown/JSON outputs. Preserve originals; never create or modify PDFs. Use bundled scripts, not ad hoc OCR code. Mark visual pages pending unless images are actually inspected.
+description: OCR PDFs/images into user-facing Markdown with internal JSON/quality artifacts. Preserve originals; never create or modify PDFs. Use bundled scripts, not ad hoc OCR code. Mark visual pages pending unless images are actually inspected.
 ---
 
 # PDF OCR to Markdown
 
-Use this skill when the user provides PDFs or images and wants Codex to handle OCR, routing, visual-structure analysis, and final Markdown/JSON deliverables.
+Use this skill when the user provides PDFs or images and wants Codex to handle OCR, routing, visual-structure analysis, and final Markdown deliverables with internal JSON/quality diagnostics.
 
 This skill does **not** modify the source PDF, add an OCR layer to the PDF, or create a searchable replacement PDF. "OCR" here means reading visible or embedded page content and writing separate structured outputs such as `final.md`, `final.json`, page-level Markdown, page-level JSON, and quality reports.
 
-The default user experience should be: user gives files, Codex runs the bundled pipeline from the user's working directory, Codex decides the route per page, Codex performs the visual pass when it can actually inspect rendered images, and Codex reports sidecar Markdown/JSON output paths next to the source files. Internal run artifacts stay under `.ocr_work/` so Finder-visible output is limited to the final sidecar files unless the user asks otherwise.
+The default user experience should be: user gives files, Codex runs the bundled pipeline from the user's working directory, Codex decides the route per page, Codex performs the visual pass when it can actually inspect rendered images, and Codex reports the Markdown sidecar path next to each source file. Internal JSON, quality reports, and run artifacts stay under `.ocr_work/` so Finder-visible output is limited to the final Markdown sidecar unless the user asks otherwise.
 
 ## Quick Start
 
@@ -19,7 +19,7 @@ If the user asks Codex to OCR/analyze files, do not make them choose pipeline st
 python3 /path/to/pdf-ocr-to-markdown/scripts/batch_ocr.py file1.pdf file2.pdf image1.png
 ```
 
-Dependencies should be installed once during skill installation with `scripts/setup_dependencies.py --install`. For Korean/English documents, the default language hint is already `kor+eng`. Only add options when the user asks for custom output locations, DPI, dependency repair, or work retention. The default internal output root is `.ocr_work/ocr_output`; user-facing outputs are copied next to the source files.
+Dependencies should be installed once during skill installation with `scripts/setup_dependencies.py --install`. For Korean/English documents, the default language hint is already `kor+eng`. Only add options when the user asks for custom output locations, DPI, dependency repair, or work retention. The default internal output root is `.ocr_work/ocr_output`; the user-facing Markdown sidecar is copied next to the source file.
 
 Dry-run for skill verification:
 
@@ -46,10 +46,10 @@ When a user provides files and says things like "OCR this", "analyze this PDF", 
 
 3. If the run fails because dependencies are missing, run `python3 /path/to/pdf-ocr-to-markdown/scripts/setup_dependencies.py --check` and explain that installation was incomplete. Only run `--install` as a repair step after user approval in the current environment. Do not silently install dependencies on every OCR request.
 4. Open `.ocr_work/ocr_output/run_YYYYMMDD_HHMMSS/batch_summary.json` and each file's `metadata/route_report.json`.
-5. If all pages are `text_only`, return the sidecar output paths next to each source file. The status is `complete`.
+5. If all pages are `text_only`, return the Markdown sidecar path next to each source file. The status is `complete`.
 6. If any page is routed to `visual_focus`, `verify_text_and_visual`, or `full_vision_ocr`, inspect `metadata/prompt_queue.json` and `metadata/visual_pass_instructions.md`.
 7. For each visual page, use Codex's local image-inspection capability on the rendered image listed in `prompt_queue.json` (for example, `view_image` with the resolved absolute PNG path when available). Read the matching generated prompt, inspect the image, and write raw page JSON to `expected_raw_json`. Do not check for or require `tesseract`; local OCR engines are not the visual pass. Write raw page JSON only after the rendered image has actually been inspected through an image-capable path. Never fill visual JSON from the extracted text, prompt text, filenames, or guesses alone.
-8. After writing raw page JSON to the expected `raw_agent_outputs/.../page_000N.json`, merge and update sidecar files:
+8. After writing raw page JSON to the expected `raw_agent_outputs/.../page_000N.json`, merge and update the Markdown sidecar:
 
    ```bash
    python3 /path/to/pdf-ocr-to-markdown/scripts/merge_outputs.py \
@@ -57,7 +57,7 @@ When a user provides files and says things like "OCR this", "analyze this PDF", 
      --work-run-dir .ocr_work/run_YYYYMMDD_HHMMSS
    ```
 
-9. After final sidecars exist, ask the user in the same language they used whether to delete non-output work files. The question must make clear that `<safe_stem>_ocr.md`, `<safe_stem>_ocr.json`, and `<safe_stem>_ocr_quality.md` will remain and hidden `.ocr_work/...` run artifacts will be removed. Do not delete those work files until the user explicitly confirms.
+9. After final Markdown sidecars exist, ask the user in the same language they used whether to delete hidden work files. The question must make clear that `<safe_stem>_ocr.md` will remain, and hidden `.ocr_work/...` run artifacts, including internal JSON and quality reports, will be removed. Do not delete those work files until the user explicitly confirms.
 10. If the user confirms cleanup, run:
 
    ```bash
@@ -103,9 +103,9 @@ The main script:
 8. Generates page-specific prompts for all four routes.
 9. Writes page Markdown/JSON artifacts, using extracted text for `text_only` and prompt-pending placeholders for visual routes unless raw visual output already exists.
 10. Merges page artifacts into `final.md`, `final.json`, and `quality_report.md`.
-11. Copies sidecar deliverables next to each source file as `<safe_stem>_ocr.md`, `<safe_stem>_ocr.json`, and `<safe_stem>_ocr_quality.md`.
+11. Copies the user-facing sidecar deliverable next to each source file as `<safe_stem>_ocr.md`.
 12. Writes `batch_summary.md` and `batch_summary.json`.
-13. Cleans temporary work unless `--keep-work` or `--no-cleanup` is set. In normal agent use, ask before deleting hidden work artifacts that are not sidecar outputs.
+13. Cleans temporary work unless `--keep-work` or `--no-cleanup` is set. In normal agent use, ask before deleting hidden work artifacts after the Markdown sidecar is confirmed.
 
 ## Vision Honesty
 
@@ -198,20 +198,18 @@ Internal merge artifacts stay under the hidden output run directory:
 
 `source_file_id` is a safe directory name derived from the source filename without preserving the original extension as a folder extension. For example, `testfile.pdf` becomes `testfile_pdf`. The original filename is still recorded in `metadata/manifest.json` and page JSON.
 
-The user-facing deliverables are also copied next to each source file. Dots and other non-extension separators inside the source stem become underscores so generated names do not look like stacked extensions.
+The user-facing deliverable is also copied next to each source file. Dots and other non-extension separators inside the source stem become underscores so generated names do not look like stacked extensions.
 
 ```text
 testfile.pdf
 testfile_ocr.md
-testfile_ocr.json
-testfile_ocr_quality.md
 ```
 
-For example, `testfile.v1.pdf` writes `testfile_v1_ocr.md`, `testfile_v1_ocr.json`, and `testfile_v1_ocr_quality.md`.
+For example, `testfile.v1.pdf` writes `testfile_v1_ocr.md`. The corresponding JSON and quality report remain in `.ocr_work/ocr_output/run_YYYYMMDD_HHMMSS/files/.../`.
 
 If two files in the same folder normalize to the same safe sidecar stem, later files get `_2`, `_3`, and so on before `_ocr`. For example, `a.b.png` and `a_b.png` write `a_b_ocr.md` and `a_b_2_ocr.md`.
 
-Completion means these sidecar files exist and the hidden batch summary records `completion_status`. If visual routes remain unanalyzed because no image-capable pass was possible, report `text_extraction_complete_visual_pending` rather than `complete`. After completion, ask whether to remove hidden non-output work files; if confirmed, remove `.ocr_work/run_YYYYMMDD_HHMMSS/` and `.ocr_work/ocr_output/run_YYYYMMDD_HHMMSS/` while preserving sidecar outputs.
+Completion means the Markdown sidecar exists and the hidden batch summary records `completion_status`. If visual routes remain unanalyzed because no image-capable pass was possible, report `text_extraction_complete_visual_pending` rather than `complete`. After completion, ask whether to remove hidden work files; if confirmed, remove `.ocr_work/run_YYYYMMDD_HHMMSS/` and `.ocr_work/ocr_output/run_YYYYMMDD_HHMMSS/` while preserving the Markdown sidecar.
 
 Temporary work stays under:
 
@@ -225,7 +223,7 @@ Temporary work stays under:
     logs/
 ```
 
-After a normal direct CLI run with no visual routes, the work run directory is removed unless `--keep-work` is set. In agent use, prefer `--keep-work`, finish any visual pass, then ask the user in their language whether to delete hidden work artifacts that are not sidecar outputs. If they confirm, use `cleanup_workdir.py --delete-out-run` so the completed task leaves only the sidecar deliverables visible. The cleanup helper refuses to delete paths outside `.ocr_work/run_*` and `.ocr_work/ocr_output/run_*` unless an explicit force repair path is used.
+After a normal direct CLI run with no visual routes, the work run directory is removed unless `--keep-work` is set. In agent use, prefer `--keep-work`, finish any visual pass, then ask the user in their language whether to delete hidden work artifacts. If they confirm, use `cleanup_workdir.py --delete-out-run` so the completed task leaves only the Markdown sidecar visible. The cleanup helper refuses to delete paths outside `.ocr_work/run_*` and `.ocr_work/ocr_output/run_*` unless an explicit force repair path is used.
 
 ## Page Markdown Contract
 
@@ -363,7 +361,7 @@ In normal skill use, Codex should call `batch_ocr.py` without `--auto-install-de
 
 ## Bundled Scripts
 
-- `scripts/batch_ocr.py`: full batch coordinator and dry-run entrypoint. It writes separate Markdown/JSON outputs and never rewrites the source PDF.
+- `scripts/batch_ocr.py`: full batch coordinator and dry-run entrypoint. It writes a Markdown sidecar plus internal JSON outputs and never rewrites the source PDF.
 - `scripts/setup_dependencies.py`: checks and installs required local Python dependencies.
 - `scripts/extract_pdf_text.py`: standalone PDF text-layer extractor.
 - `scripts/render_pages.py`: standalone PDF renderer and image stager.

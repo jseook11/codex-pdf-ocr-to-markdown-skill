@@ -29,8 +29,6 @@ TRUSTED_RAW_IDENTITY_KEYS = {"source_file", "page", "route"}
 TRUSTED_RAW_STATE_KEYS = TRUSTED_RAW_IDENTITY_KEYS | {"text_quality", "visual_density"}
 SIDECAR_SUFFIXES = {
     "markdown": ".md",
-    "json": ".json",
-    "quality_report": ".quality.md",
 }
 
 
@@ -105,9 +103,7 @@ def write_sidecar_outputs(manifest: dict[str, Any], output: dict[str, Any]) -> d
         return {}
     sidecars = _planned_sidecar_paths(manifest) or sidecar_paths(source_path, run_id)
     shutil.copy2(output["final_md"], sidecars["markdown"])
-    shutil.copy2(output["final_json"], sidecars["json"])
-    shutil.copy2(output["quality_report"], sidecars["quality_report"])
-    return {key: str(path) for key, path in sidecars.items()}
+    return {"markdown": str(sidecars["markdown"])}
 
 
 def read_json(path: str | Path, default: Any = None) -> Any:
@@ -429,7 +425,7 @@ def write_batch_summary(out_run_dir: str | Path, summary: dict[str, Any]) -> Non
     if sidecars:
         for sidecar in sidecars:
             lines.append(f"- Source: `{sidecar.get('source_file', '')}`")
-            for key in ("markdown", "json", "quality_report"):
+            for key in ("markdown",):
                 if sidecar.get(key):
                     lines.append(f"  - {key}: `{sidecar[key]}`")
     else:
@@ -590,7 +586,7 @@ def update_batch_completion_summary(
         summary["sidecar_outputs"] = sidecar_outputs
         existing_outputs = list(summary.get("outputs", []))
         for sidecar in sidecar_outputs:
-            for key in ("markdown", "json", "quality_report"):
+            for key in ("markdown",):
                 if sidecar.get(key) and sidecar[key] not in existing_outputs:
                     existing_outputs.append(sidecar[key])
         summary["outputs"] = existing_outputs

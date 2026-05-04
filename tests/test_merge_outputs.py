@@ -29,14 +29,48 @@ class SidecarFilenameTests(unittest.TestCase):
             source.with_name("source_name_v1_ocr.md"),
             merge_outputs._sidecar_path(source, ".md", "run_20260504_120000"),
         )
-        self.assertEqual(
-            source.with_name("source_name_v1_ocr.json"),
-            merge_outputs._sidecar_path(source, ".json", "run_20260504_120000"),
-        )
-        self.assertEqual(
-            source.with_name("source_name_v1_ocr_quality.md"),
-            merge_outputs._sidecar_path(source, ".quality.md", "run_20260504_120000"),
-        )
+
+    def test_sidecar_paths_only_include_user_visible_markdown(self) -> None:
+        merge_outputs = load_merge_outputs()
+        source = Path("/tmp/source.name.v1.pdf")
+
+        sidecars = merge_outputs.sidecar_paths(source, "run_20260504_120000", set())
+
+        self.assertEqual({"markdown"}, set(sidecars))
+        self.assertEqual(source.with_name("source_name_v1_ocr.md"), sidecars["markdown"])
+
+    def test_write_sidecar_outputs_keeps_json_and_quality_internal_only(self) -> None:
+        merge_outputs = load_merge_outputs()
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            internal = root / ".ocr_work" / "ocr_output" / "run" / "files" / "source_pdf"
+            internal.mkdir(parents=True)
+            final_md = internal / "final.md"
+            final_json = internal / "final.json"
+            quality_report = internal / "quality_report.md"
+            final_md.write_text("markdown", encoding="utf-8")
+            final_json.write_text("{}", encoding="utf-8")
+            quality_report.write_text("# Quality\n", encoding="utf-8")
+            visible_md = root / "source_ocr.md"
+
+            sidecars = merge_outputs.write_sidecar_outputs(
+                {
+                    "source_path": str(root / "source.pdf"),
+                    "run_id": "run_20260504_120000",
+                    "planned_sidecars": {"markdown": str(visible_md)},
+                },
+                {
+                    "final_md": str(final_md),
+                    "final_json": str(final_json),
+                    "quality_report": str(quality_report),
+                },
+            )
+
+            self.assertEqual({"markdown": str(visible_md)}, sidecars)
+            self.assertTrue(visible_md.exists())
+            self.assertFalse((root / "source_ocr.json").exists())
+            self.assertFalse((root / "source_ocr_quality.md").exists())
 
     def test_sidecar_paths_disambiguate_colliding_safe_stems(self) -> None:
         merge_outputs = load_merge_outputs()
@@ -47,8 +81,8 @@ class SidecarFilenameTests(unittest.TestCase):
 
         self.assertEqual(Path("/tmp/a_b_ocr.md"), first["markdown"])
         self.assertEqual(Path("/tmp/a_b_2_ocr.md"), second["markdown"])
-        self.assertEqual(Path("/tmp/a_b_2_ocr.json"), second["json"])
-        self.assertEqual(Path("/tmp/a_b_2_ocr_quality.md"), second["quality_report"])
+        self.assertEqual({"markdown"}, set(first))
+        self.assertEqual({"markdown"}, set(second))
 
 
 class BuildPageMarkdownTests(unittest.TestCase):

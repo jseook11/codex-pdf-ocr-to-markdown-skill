@@ -19,6 +19,6 @@ Please include:
 
 ## Data Handling Notes
 
-This skill processes local PDFs and images. Generated outputs may contain sensitive document text. Review `*_ocr.md`, `*_ocr.json`, `*_ocr_quality.md`, and hidden `.ocr_work/` artifacts before sharing logs, issues, screenshots, or reproduction cases.
+This skill processes local PDFs and images. Generated outputs may contain sensitive document text. Review `*_ocr.md` and hidden `.ocr_work/` artifacts, including internal JSON and quality reports, before sharing logs, issues, screenshots, or reproduction cases.
 
 The bundled scripts may install Python dependencies when run with `--auto-install-deps`. Review dependency changes before using the skill in restricted environments.

@@ -205,9 +205,7 @@ def write_sidecar_outputs(
         else sidecar_paths(source_path, run_id)
     )
     shutil.copy2(output["final_md"], sidecars["markdown"])
-    shutil.copy2(output["final_json"], sidecars["json"])
-    shutil.copy2(output["quality_report"], sidecars["quality_report"])
-    return {key: str(path) for key, path in sidecars.items()}
+    return {"markdown": str(sidecars["markdown"])}
 
 
 def compute_completion_status(errors: list[dict[str, Any]], route_counts: dict[str, int]) -> str:

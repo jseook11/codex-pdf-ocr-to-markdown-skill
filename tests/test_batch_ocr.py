@@ -99,14 +99,46 @@ class SidecarFilenameTests(unittest.TestCase):
             source.with_name("source_name_v1_ocr.md"),
             batch_ocr._sidecar_path(source, ".md", "run_20260504_120000"),
         )
-        self.assertEqual(
-            source.with_name("source_name_v1_ocr.json"),
-            batch_ocr._sidecar_path(source, ".json", "run_20260504_120000"),
-        )
-        self.assertEqual(
-            source.with_name("source_name_v1_ocr_quality.md"),
-            batch_ocr._sidecar_path(source, ".quality.md", "run_20260504_120000"),
-        )
+
+    def test_sidecar_paths_only_include_user_visible_markdown(self) -> None:
+        batch_ocr = load_batch_ocr()
+        source = Path("/tmp/source.name.v1.pdf")
+
+        sidecars = batch_ocr.sidecar_paths(source, "run_20260504_120000", set())
+
+        self.assertEqual({"markdown"}, set(sidecars))
+        self.assertEqual(source.with_name("source_name_v1_ocr.md"), sidecars["markdown"])
+
+    def test_write_sidecar_outputs_copies_only_markdown_next_to_source(self) -> None:
+        batch_ocr = load_batch_ocr()
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            internal = root / ".ocr_work" / "ocr_output" / "run" / "files" / "source_pdf"
+            internal.mkdir(parents=True)
+            final_md = internal / "final.md"
+            final_json = internal / "final.json"
+            quality_report = internal / "quality_report.md"
+            final_md.write_text("markdown", encoding="utf-8")
+            final_json.write_text("{}", encoding="utf-8")
+            quality_report.write_text("# Quality\n", encoding="utf-8")
+            visible_md = root / "source_ocr.md"
+
+            sidecars = batch_ocr.write_sidecar_outputs(
+                root / "source.pdf",
+                {
+                    "final_md": str(final_md),
+                    "final_json": str(final_json),
+                    "quality_report": str(quality_report),
+                },
+                "run_20260504_120000",
+                {"markdown": str(visible_md)},
+            )
+
+            self.assertEqual({"markdown": str(visible_md)}, sidecars)
+            self.assertTrue(visible_md.exists())
+            self.assertFalse((root / "source_ocr.json").exists())
+            self.assertFalse((root / "source_ocr_quality.md").exists())
 
 
 class CleanupTests(unittest.TestCase):
@@ -147,10 +179,7 @@ class CleanupTests(unittest.TestCase):
             source_pdf = root / "source.pdf"
             source_pdf.write_text("pdf placeholder", encoding="utf-8")
             sidecar_md = root / "source_ocr.md"
-            sidecar_json = root / "source_ocr.json"
-            sidecar_quality = root / "source_ocr_quality.md"
-            for path in (sidecar_md, sidecar_json, sidecar_quality):
-                path.write_text("final output", encoding="utf-8")
+            sidecar_md.write_text("final output", encoding="utf-8")
 
             work_run = root / ".ocr_work" / "run_20260504_120000"
             out_run = root / ".ocr_work" / "ocr_output" / "run_20260504_120000"
@@ -175,8 +204,6 @@ class CleanupTests(unittest.TestCase):
             self.assertFalse(work_run.exists())
             self.assertFalse(out_run.exists())
             self.assertTrue(sidecar_md.exists())
-            self.assertTrue(sidecar_json.exists())
-            self.assertTrue(sidecar_quality.exists())
             self.assertEqual(str(out_run), cleanup["out_run_dir"])
             self.assertGreaterEqual(cleanup["removed_files"], 2)
 
