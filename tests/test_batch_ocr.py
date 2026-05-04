@@ -1,9 +1,11 @@
 from __future__ import annotations
 
 import importlib.util
+import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -20,6 +22,15 @@ def load_batch_ocr():
 
 
 class VisualPassInstructionTests(unittest.TestCase):
+    def test_default_internal_output_root_is_hidden_under_work_root(self) -> None:
+        batch_ocr = load_batch_ocr()
+
+        with patch.object(sys, "argv", ["batch_ocr.py", "example.pdf"]):
+            args = batch_ocr.parse_args()
+
+        self.assertEqual(".ocr_work/ocr_output", args.out_dir)
+        self.assertEqual(".ocr_work", args.work_dir)
+
     def test_visual_instructions_require_codex_image_inspection_not_tesseract(self) -> None:
         batch_ocr = load_batch_ocr()
 
@@ -48,6 +59,49 @@ class VisualPassInstructionTests(unittest.TestCase):
         self.assertIn("local-image inspection capability", instructions)
         self.assertIn("Do not check for or require tesseract", instructions)
         self.assertIn("local OCR engines are not this visual pass", instructions)
+
+
+class CleanupTests(unittest.TestCase):
+    def test_cleanup_can_remove_internal_run_artifacts_while_preserving_sidecars(self) -> None:
+        batch_ocr = load_batch_ocr()
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source_pdf = root / "source.pdf"
+            source_pdf.write_text("pdf placeholder", encoding="utf-8")
+            sidecar_md = root / "source.ocr.md"
+            sidecar_json = root / "source.ocr.json"
+            sidecar_quality = root / "source.ocr.quality.md"
+            for path in (sidecar_md, sidecar_json, sidecar_quality):
+                path.write_text("final output", encoding="utf-8")
+
+            work_run = root / ".ocr_work" / "run_20260504_120000"
+            out_run = root / ".ocr_work" / "ocr_output" / "run_20260504_120000"
+            (work_run / "rendered_pages").mkdir(parents=True)
+            (work_run / "rendered_pages" / "page_0001.png").write_text(
+                "temporary image",
+                encoding="utf-8",
+            )
+            (out_run / "files" / "source_pdf").mkdir(parents=True)
+            (out_run / "files" / "source_pdf" / "final.md").write_text(
+                "internal final copy",
+                encoding="utf-8",
+            )
+
+            cleanup = batch_ocr.cleanup_workdir(
+                work_run,
+                out_run,
+                keep_work=False,
+                delete_out_run=True,
+            )
+
+            self.assertFalse(work_run.exists())
+            self.assertFalse(out_run.exists())
+            self.assertTrue(sidecar_md.exists())
+            self.assertTrue(sidecar_json.exists())
+            self.assertTrue(sidecar_quality.exists())
+            self.assertEqual(str(out_run), cleanup["out_run_dir"])
+            self.assertGreaterEqual(cleanup["removed_files"], 2)
 
 
 if __name__ == "__main__":

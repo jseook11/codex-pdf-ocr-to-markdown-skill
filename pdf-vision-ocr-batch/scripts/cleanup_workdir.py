@@ -26,9 +26,11 @@ def cleanup_workdir(
     work_run_dir: str | Path,
     out_run_dir: str | Path | None = None,
     keep_work: bool = False,
+    delete_out_run: bool = False,
 ) -> dict[str, Any]:
     work = Path(work_run_dir)
-    final_count = count_final_artifacts(out_run_dir) if out_run_dir is not None else None
+    out_run = Path(out_run_dir) if out_run_dir is not None else None
+    final_count = count_final_artifacts(out_run) if out_run is not None else None
 
     if keep_work:
         return {
@@ -36,19 +38,41 @@ def cleanup_workdir(
             "removed_files": 0,
             "removed_dirs": 0,
             "work_dir": str(work),
+            "out_run_dir": str(out_run) if out_run is not None else None,
             "final_artifacts": final_count,
         }
 
-    removed_files = count_files(work)
-    removed_dirs = sum(1 for child in work.rglob("*") if child.is_dir()) if work.exists() else 0
+    removed_work_files = count_files(work)
+    removed_work_dirs = (
+        sum(1 for child in work.rglob("*") if child.is_dir()) + 1
+        if work.exists()
+        else 0
+    )
     if work.exists():
         shutil.rmtree(work)
+
+    removed_output_files = 0
+    removed_output_dirs = 0
+    if delete_out_run and out_run is not None:
+        removed_output_files = count_files(out_run)
+        removed_output_dirs = (
+            sum(1 for child in out_run.rglob("*") if child.is_dir()) + 1
+            if out_run.exists()
+            else 0
+        )
+        if out_run.exists():
+            shutil.rmtree(out_run)
+    removed_files = removed_work_files + removed_output_files
+    removed_dirs = removed_work_dirs + removed_output_dirs
 
     return {
         "kept_work": False,
         "removed_files": removed_files,
-        "removed_dirs": removed_dirs + (1 if removed_files or removed_dirs else 0),
+        "removed_dirs": removed_dirs,
         "work_dir": str(work),
+        "out_run_dir": str(out_run) if out_run is not None else None,
+        "deleted_out_run": bool(delete_out_run and out_run is not None),
+        "removed_output_files": removed_output_files,
         "final_artifacts": final_count,
     }
 
@@ -58,9 +82,19 @@ def main() -> int:
     parser.add_argument("work_run_dir")
     parser.add_argument("--out-run-dir", default=None)
     parser.add_argument("--keep-work", action="store_true")
+    parser.add_argument(
+        "--delete-out-run",
+        action="store_true",
+        help="Remove the internal output run directory after sidecar outputs are confirmed",
+    )
     args = parser.parse_args()
 
-    result = cleanup_workdir(args.work_run_dir, args.out_run_dir, args.keep_work)
+    result = cleanup_workdir(
+        args.work_run_dir,
+        args.out_run_dir,
+        args.keep_work,
+        args.delete_out_run,
+    )
     print(json.dumps(result, ensure_ascii=False, indent=2))
     return 0
 

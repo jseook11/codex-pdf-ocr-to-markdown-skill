@@ -346,7 +346,7 @@ def write_planned_manifest(out_run_dir: str | Path, manifest: dict[str, Any]) ->
 
 def build_intended_tree(run_id: str, file_slugs: list[str]) -> str:
     lines = [
-        f"ocr_output/{run_id}/",
+        f".ocr_work/ocr_output/{run_id}/",
         "  batch_summary.md",
         "  batch_summary.json",
         "  planned_manifest.json",

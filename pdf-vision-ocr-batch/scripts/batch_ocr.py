@@ -52,6 +52,8 @@ from render_pages import (  # noqa: E402
 
 
 PDF_EXTENSIONS = {".pdf"}
+DEFAULT_WORK_ROOT = ".ocr_work"
+DEFAULT_OUT_ROOT = f"{DEFAULT_WORK_ROOT}/ocr_output"
 
 
 def parse_args() -> argparse.Namespace:
@@ -59,8 +61,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("inputs", nargs="*", help="Input PDF/image files")
     parser.add_argument("--files", nargs="*", default=[], help="Input PDF/image files")
     parser.add_argument("--file-list", default=None, help="Newline-delimited input file list")
-    parser.add_argument("--out-dir", default="ocr_output", help="Output root")
-    parser.add_argument("--work-dir", default=".ocr_work", help="Temporary work root")
+    parser.add_argument("--out-dir", default=DEFAULT_OUT_ROOT, help="Internal output root")
+    parser.add_argument("--work-dir", default=DEFAULT_WORK_ROOT, help="Temporary work root")
     parser.add_argument("--langs", default="kor+eng", help="OCR language hint for visual prompts")
     parser.add_argument("--dpi", type=int, default=240, help="PDF render DPI")
     parser.add_argument("--workers", type=int, default=2, help="Reserved concurrency setting")

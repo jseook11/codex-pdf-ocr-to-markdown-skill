@@ -52,3 +52,10 @@
 - Change: visual prompts and generated page prompts now forbid raw visual JSON unless the rendered image was actually inspected.
 - Change: `merge_outputs.py --cleanup-work` refreshes sidecars after raw visual outputs are merged and removes the work directory.
 - Verification: `/tmp/sidecar_sample*.pdf` tests confirmed sidecar files are written next to source files, visual-pending runs preserve work images/prompts, `merge_outputs.py --cleanup-work` updates sidecars after raw visual output, marks `completion_status` as `complete`, and removes the work run directory.
+
+### Hidden work artifacts
+
+- User feedback: the visible `ocr_output/` run folder feels like a work folder and should not appear next to user files by default.
+- Change: `batch_ocr.py` now defaults internal run artifacts to `.ocr_work/ocr_output/run_*`, while sidecar outputs remain next to the source files.
+- Change: `cleanup_workdir.py --delete-out-run` can remove both `.ocr_work/run_*` and `.ocr_work/ocr_output/run_*` after sidecars are confirmed.
+- Agent behavior: after OCR completes, ask in the user's language whether to delete hidden non-output work files before running cleanup.
