@@ -1,5 +1,9 @@
 # PDF OCR to Markdown
 
+![License](https://img.shields.io/badge/license-MIT-blue)
+![Skill](https://img.shields.io/badge/Codex-Skill-black)
+![Status](https://img.shields.io/badge/status-experimental-orange)
+
 A Codex skill for turning PDFs and images into sidecar Markdown, JSON, and quality reports.
 
 The skill preserves source files. It does not add an OCR layer to PDFs, rewrite PDFs, or create searchable replacement PDFs. Instead, it extracts visible or embedded document content into separate outputs such as `<file>_ocr.md`, `<file>_ocr.json`, and `<file>_ocr_quality.md`.
@@ -9,7 +13,7 @@ The skill preserves source files. It does not add an OCR layer to PDFs, rewrite 
 Copy and paste this into Codex:
 
 ```text
-Install the Codex skill from https://github.com/jseook11/codex-pdf-ocr-to-markdown-skill. Copy the repository's `pdf-ocr-to-markdown` skill folder into my user Codex skills directory, preferably `~/.agents/skills/pdf-ocr-to-markdown`. If my Codex setup uses `~/.codex/skills`, use that instead. After copying, run the installed skill's `scripts/setup_dependencies.py --install` once and verify it with `scripts/setup_dependencies.py --check`. If package installation needs approval, ask me during installation. Verify that the installed `SKILL.md` has `name: pdf-ocr-to-markdown`, reload skills if needed, and tell me when it is ready to use.
+Install the Codex skill from https://github.com/jseook11/codex-pdf-ocr-to-markdown-skill. Copy the repository's `pdf-ocr-to-markdown` skill folder into my user Codex skills directory, preferably `~/.agents/skills/pdf-ocr-to-markdown`. If my Codex setup uses `~/.codex/skills`, use that instead. After copying, run `python3 scripts/setup_dependencies.py --install` from the installed skill folder once, then verify it with `python3 scripts/setup_dependencies.py --check`. If package installation needs approval, ask me during installation. Verify that the installed `SKILL.md` has `name: pdf-ocr-to-markdown`, reload skills if needed, and tell me when it is ready to use.
 ```
 
 ## Features
@@ -22,6 +26,15 @@ Install the Codex skill from https://github.com/jseook11/codex-pdf-ocr-to-markdo
 - Keeps internal run artifacts under `.ocr_work/` and leaves final sidecar files next to the source.
 - Uses bundled scripts instead of ad hoc OCR code.
 
+## Requirements
+
+- Codex CLI with user skill support.
+- Python 3.
+- Local filesystem access to the PDFs or images being processed.
+- Python package installation permission if using `scripts/setup_dependencies.py --install`.
+
+The exact Python dependencies are managed by `scripts/setup_dependencies.py`.
+
 ## Installation
 
 The easiest installation path is to paste the prompt above into Codex.
@@ -32,19 +45,33 @@ Manual installation:
 git clone https://github.com/jseook11/codex-pdf-ocr-to-markdown-skill.git
 cd codex-pdf-ocr-to-markdown-skill
 
-mkdir -p ~/.agents/skills
-cp -R pdf-ocr-to-markdown ~/.agents/skills/pdf-ocr-to-markdown
-python3 ~/.agents/skills/pdf-ocr-to-markdown/scripts/setup_dependencies.py --install
-python3 ~/.agents/skills/pdf-ocr-to-markdown/scripts/setup_dependencies.py --check
+INSTALL_DIR="$HOME/.agents/skills/pdf-ocr-to-markdown"
+
+if [ -e "$INSTALL_DIR" ]; then
+  mv "$INSTALL_DIR" "${INSTALL_DIR}.backup.$(date +%Y%m%d_%H%M%S)"
+fi
+
+mkdir -p "$(dirname "$INSTALL_DIR")"
+cp -R pdf-ocr-to-markdown "$INSTALL_DIR"
+
+python3 "$INSTALL_DIR/scripts/setup_dependencies.py" --install
+python3 "$INSTALL_DIR/scripts/setup_dependencies.py" --check
 ```
 
 If your Codex installation still uses the legacy `~/.codex/skills` location, copy the folder there instead:
 
 ```bash
-mkdir -p ~/.codex/skills
-cp -R pdf-ocr-to-markdown ~/.codex/skills/pdf-ocr-to-markdown
-python3 ~/.codex/skills/pdf-ocr-to-markdown/scripts/setup_dependencies.py --install
-python3 ~/.codex/skills/pdf-ocr-to-markdown/scripts/setup_dependencies.py --check
+INSTALL_DIR="$HOME/.codex/skills/pdf-ocr-to-markdown"
+
+if [ -e "$INSTALL_DIR" ]; then
+  mv "$INSTALL_DIR" "${INSTALL_DIR}.backup.$(date +%Y%m%d_%H%M%S)"
+fi
+
+mkdir -p "$(dirname "$INSTALL_DIR")"
+cp -R pdf-ocr-to-markdown "$INSTALL_DIR"
+
+python3 "$INSTALL_DIR/scripts/setup_dependencies.py" --install
+python3 "$INSTALL_DIR/scripts/setup_dependencies.py" --check
 ```
 
 After installation, ask Codex to use `$pdf-ocr-to-markdown` on PDFs or images.
@@ -68,6 +95,13 @@ From Codex:
 
 ```text
 Use $pdf-ocr-to-markdown to OCR these files into Markdown and JSON.
+```
+
+Examples:
+
+```text
+Use $pdf-ocr-to-markdown to convert ./docs/sample.pdf into Markdown and JSON sidecar files.
+Use $pdf-ocr-to-markdown on these scanned Korean lecture notes. Preserve headings, reading order, and tables when possible.
 ```
 
 Direct script invocation from the installed skill folder:
@@ -107,9 +141,24 @@ Codex should ask before deleting hidden non-output work files after final sideca
 
 The Python scripts cannot attach page images to a vision-capable model by themselves. For visual routes, Codex must inspect the rendered image through an image-capable path before writing raw visual OCR output. The skill must report `text_extraction_complete_visual_pending` when visual pages remain unanalyzed.
 
+## Limitations
+
+- This is a workflow-oriented Codex skill, not a general-purpose OCR engine.
+- The skill does not modify source PDFs or create searchable replacement PDFs.
+- Vision-based OCR requires Codex to inspect rendered page images through an image-capable path.
+- OCR quality depends on scan resolution, page rotation, handwriting quality, and document layout.
+- Complex tables, diagrams, formulas, and handwritten notes may require manual correction.
+- Password-protected or encrypted PDFs must be made readable before processing.
+
 ## Development
 
-Run tests:
+Run all tests:
+
+```bash
+python3 -m unittest discover -s tests -v
+```
+
+Run individual tests:
 
 ```bash
 python3 tests/test_batch_ocr.py -v
@@ -143,6 +192,12 @@ docs/
 ```
 
 `prompts/` contains route-specific transcription instructions used by the skill, such as `text_only`, `visual_focus`, `verify_text_and_visual`, and `full_vision_ocr`.
+
+## Attribution
+
+This project was originally created by `jseook11`.
+
+If you copy, modify, or redistribute substantial portions of this project, please retain the original copyright notice, the LICENSE file, and the NOTICE file if present.
 
 ## License
 
