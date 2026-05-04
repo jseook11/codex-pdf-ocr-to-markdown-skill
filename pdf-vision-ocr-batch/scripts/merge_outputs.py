@@ -15,6 +15,7 @@ PAGE_JSON_KEYS = {
     "route",
     "text_quality",
     "visual_density",
+    "content_blocks",
     "text_markdown",
     "visual_annotations",
     "tables",
@@ -71,6 +72,62 @@ def _as_markdown_list(items: list[Any], empty: str = "Not applicable.") -> str:
     return "\n".join(lines)
 
 
+def _normalize_markdown_fragment(text: str) -> str:
+    return text.replace("\r\n", "\n").replace("\r", "\n").strip()
+
+
+def _block_body(block: dict[str, Any]) -> str:
+    for key in ("markdown", "text", "content", "summary"):
+        value = block.get(key)
+        if isinstance(value, str) and value.strip():
+            return _normalize_markdown_fragment(value)
+    return ""
+
+
+def _render_content_block(block: Any) -> str:
+    if isinstance(block, str):
+        return _normalize_markdown_fragment(block)
+    if not isinstance(block, dict):
+        return _normalize_markdown_fragment(json.dumps(block, ensure_ascii=False))
+
+    block_type = str(block.get("type") or "paragraph").strip().lower()
+    body = _block_body(block)
+    label = str(block.get("label") or block.get("title") or "").strip()
+
+    if block_type == "heading":
+        if not body:
+            return ""
+        try:
+            level = int(block.get("level") or 2)
+        except (TypeError, ValueError):
+            level = 2
+        level = min(max(level, 2), 6)
+        return f"{'#' * level} {body}"
+
+    if block_type in {"figure", "diagram", "chart", "image"}:
+        heading = f"[Figure: {label}]" if label else "[Figure]"
+        return f"{heading}\n{body}".rstrip() if body else heading
+
+    if block_type == "table":
+        return body or "[Table: unclear]"
+
+    if block_type == "equation":
+        return body or "[Equation: unclear]"
+
+    if block_type == "unclear_block":
+        return body or "[unclear]"
+
+    return body
+
+
+def _render_content_blocks(blocks: list[Any]) -> str:
+    if not isinstance(blocks, list):
+        blocks = [blocks]
+    rendered = [_render_content_block(block) for block in blocks]
+    rendered = [block for block in rendered if block]
+    return "\n\n".join(rendered)
+
+
 def normalize_text_to_markdown(text: str) -> str:
     """Normalize extracted text into conservative Markdown without adding claims."""
 
@@ -108,6 +165,7 @@ def page_json_template(
         "route": route,
         "text_quality": text_quality,
         "visual_density": visual_density,
+        "content_blocks": [],
         "text_markdown": text_markdown,
         "visual_annotations": [],
         "tables": [],
@@ -124,58 +182,19 @@ def build_page_markdown(page_json: dict[str, Any]) -> str:
     route = page_json.get("route", "")
     page_label = f"{page:04d}" if page else "0000"
     text = page_json.get("text_markdown") or ""
-    visual_annotations = page_json.get("visual_annotations") or []
-    tables = page_json.get("tables") or []
-    figures = page_json.get("figures") or []
-    emphasis = page_json.get("emphasis") or []
-    warnings = page_json.get("warnings") or []
+    content_blocks = page_json.get("content_blocks") or []
+
+    body = _render_content_blocks(content_blocks)
+    if not body:
+        body = text or "[unclear]"
 
     sections = [
         f"<!-- source: {source_file} -->",
         f"<!-- page: {page_label} -->",
         f"<!-- route: {route} -->",
         "",
-        f"# Page {page}",
-        "",
-        "## Extracted Text",
-        "",
-        text or "[unclear]",
+        body,
     ]
-
-    if route == "text_only":
-        sections.extend(
-            [
-                "",
-                "## Warnings",
-                "",
-                _as_markdown_list(warnings, "None."),
-            ]
-        )
-    else:
-        sections.extend(
-            [
-                "",
-                "## Visual Annotations",
-                "",
-                _as_markdown_list(visual_annotations),
-                "",
-                "## Tables",
-                "",
-                _as_markdown_list(tables),
-                "",
-                "## Figures / Charts / Diagrams",
-                "",
-                _as_markdown_list(figures),
-                "",
-                "## Emphasis / Styling",
-                "",
-                _as_markdown_list(emphasis),
-                "",
-                "## Warnings",
-                "",
-                _as_markdown_list(warnings, "None."),
-            ]
-        )
     return "\n".join(sections).rstrip() + "\n"
 
 

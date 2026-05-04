@@ -6,4 +6,6 @@ Normalize extracted text into Markdown. Preserve headings, lists, paragraphs, pa
 
 Do not infer diagrams, colors, charts, emphasis, or layout details that are not present in the extracted text. If the text layer itself is empty or degraded, this route should not be used.
 
-Return page-level Markdown plus JSON matching the required shape.
+Return JSON matching the required shape. Include `content_blocks` in natural reading order, using block types such as `heading`, `paragraph`, `list`, `footnote`, and `page_number`.
+
+Do not output final Markdown with sections named `Extracted Text`, `Visual Annotations`, `Tables`, `Figures / Charts / Diagrams`, or `Emphasis / Styling`.

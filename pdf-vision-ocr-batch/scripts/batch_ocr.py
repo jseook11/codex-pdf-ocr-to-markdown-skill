@@ -286,7 +286,13 @@ def write_page_prompt(
             "## Required Page JSON Shape",
             "",
             "Return JSON with keys: source_file, page, route, text_quality, visual_density, "
-            "text_markdown, visual_annotations, tables, figures, emphasis, warnings, uncertainties.",
+            "content_blocks, text_markdown, visual_annotations, tables, figures, emphasis, "
+            "warnings, uncertainties.",
+            "",
+            "`content_blocks` is the primary final-Markdown source. Return visible page blocks in "
+            "natural reading order. Use block objects with keys like type, text, markdown, label, "
+            "and level. Do not create diagnostic Markdown sections such as Extracted Text, Visual "
+            "Annotations, Tables, or Figures.",
             "",
         ]
     )
@@ -375,9 +381,13 @@ def write_visual_instructions(metadata_dir: Path, prompt_queue: list[dict[str, A
         "# Visual Pass Instructions",
         "",
         "The Python scripts cannot attach images to a vision-capable model by themselves.",
-        "For each non-text-only page, open the prompt file, attach the rendered page image,",
-        "run the prompt in the surrounding Codex session or another vision-capable tool, and",
-        "write the result to the expected raw JSON or Markdown path.",
+        "For each non-text-only page, inspect the rendered page image through the",
+        "surrounding Codex/runtime image-capable path, then write the result to the",
+        "expected raw JSON or Markdown path.",
+        "",
+        "In Codex, use the local-image inspection capability on the rendered PNG path",
+        "(resolve relative paths against the directory where batch_ocr.py was run).",
+        "Do not check for or require tesseract; local OCR engines are not this visual pass.",
         "",
         f"Raw output root: `{work_run / 'raw_agent_outputs'}`",
         "",

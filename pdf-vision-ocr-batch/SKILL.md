@@ -16,7 +16,7 @@ The default user experience should be: user gives files, Codex runs the bundled 
 If the user asks Codex to OCR/analyze files, do not make them choose pipeline steps. From the user's current working directory, run the bundled script by absolute path:
 
 ```bash
-python /path/to/pdf-vision-ocr-batch/scripts/batch_ocr.py file1.pdf file2.pdf image1.png --auto-install-deps
+python3 /path/to/pdf-vision-ocr-batch/scripts/batch_ocr.py file1.pdf file2.pdf image1.png --auto-install-deps
 ```
 
 For Korean/English documents, the default language hint is already `kor+eng`. Only add options when the user asks for custom output locations, DPI, or work retention.
@@ -41,18 +41,18 @@ When a user provides files and says things like "OCR this", "analyze this PDF", 
 2. Run with automatic setup from the user's current working directory, using the absolute path to this skill's script:
 
    ```bash
-   python /path/to/pdf-vision-ocr-batch/scripts/batch_ocr.py <files...> --keep-work --auto-install-deps
+   python3 /path/to/pdf-vision-ocr-batch/scripts/batch_ocr.py <files...> --keep-work --auto-install-deps
    ```
 
 3. If dependency installation requires approval in the current environment, request it once and continue after installation. Do not ask the user to manually type pip commands.
 4. Open `batch_summary.json` and each file's `metadata/route_report.json`.
 5. If all pages are `text_only`, return the sidecar output paths next to each source file and the batch summary path. The status is `complete`.
 6. If any page is routed to `visual_focus`, `verify_text_and_visual`, or `full_vision_ocr`, inspect `metadata/prompt_queue.json` and `metadata/visual_pass_instructions.md`.
-7. If the current Codex runtime can attach/render local images for vision analysis, analyze each listed rendered page image with the matching prompt. Write raw page JSON only after the rendered image has actually been inspected through an image-capable path. Never fill visual JSON from the extracted text, prompt text, filenames, or guesses alone.
+7. For each visual page, use Codex's local image-inspection capability on the rendered image listed in `prompt_queue.json` (for example, `view_image` with the resolved absolute PNG path when available). Read the matching generated prompt, inspect the image, and write raw page JSON to `expected_raw_json`. Do not check for or require `tesseract`; local OCR engines are not the visual pass. Write raw page JSON only after the rendered image has actually been inspected through an image-capable path. Never fill visual JSON from the extracted text, prompt text, filenames, or guesses alone.
 8. After writing raw page JSON to the expected `raw_agent_outputs/.../page_000N.json`, merge, update sidecar files, and delete the work directory:
 
    ```bash
-   python /path/to/pdf-vision-ocr-batch/scripts/merge_outputs.py \
+   python3 /path/to/pdf-vision-ocr-batch/scripts/merge_outputs.py \
      --run-out-dir ocr_output/run_YYYYMMDD_HHMMSS \
      --work-run-dir .ocr_work/run_YYYYMMDD_HHMMSS \
      --cleanup-work
@@ -101,7 +101,7 @@ The main script:
 
 ## Vision Honesty
 
-The bundled Python scripts cannot attach rendered images to a vision-capable model by themselves. In normal skill use, Codex should run the local pipeline, then perform the visual pass itself if the surrounding runtime supports image-capable inputs. The user should only see the limitation if the current runtime cannot attach images.
+The bundled Python scripts cannot attach rendered images to a vision-capable model by themselves. In normal skill use, Codex should run the local pipeline, then perform the visual pass itself if the surrounding runtime supports image-capable inputs. In Codex, that means using the available local-image inspection path on the rendered PNG files, not looking for `tesseract` or another local OCR binary. The user should only see the limitation if the current runtime truly cannot inspect local images.
 
 For pages routed to `visual_focus`, `verify_text_and_visual`, or `full_vision_ocr`, the raw visual result belongs at:
 
@@ -118,13 +118,15 @@ or:
 Then refresh merges with the bundled script by absolute path:
 
 ```bash
-python /path/to/pdf-vision-ocr-batch/scripts/merge_outputs.py \
+python3 /path/to/pdf-vision-ocr-batch/scripts/merge_outputs.py \
   --run-out-dir ocr_output/run_YYYYMMDD_HHMMSS \
   --work-run-dir .ocr_work/run_YYYYMMDD_HHMMSS \
   --cleanup-work
 ```
 
-Do not claim visual analysis is complete unless raw visual outputs have been supplied from an actual image inspection or a surrounding image-capable Codex session has analyzed the rendered page images. Do not write `visual_annotations`, `tables`, `figures`, or `emphasis` from text-only context.
+Prompt queue paths may be relative. Resolve them against the user's working directory where `batch_ocr.py` was run before opening images or writing raw outputs.
+
+Do not claim visual analysis is complete unless raw visual outputs have been supplied from an actual image inspection or a surrounding image-capable Codex session has analyzed the rendered page images. Do not write `content_blocks` with visual claims, `visual_annotations`, `tables`, `figures`, or `emphasis` from text-only context. Do not stop at `text_extraction_complete_visual_pending` merely because `tesseract` is unavailable.
 
 ## Routing Rules
 
@@ -143,10 +145,10 @@ Each page receives:
 
 Use these route meanings:
 
-- `text_only`: extracted PDF text is good and visual density is low. Normalize extracted text into Markdown. Do not run vision analysis.
-- `visual_focus`: extracted PDF text is good and visual density is medium/high. Keep extracted text as the primary text source. Use the image only for hierarchy, colors, emphasis, highlights, boxes, callouts, diagrams, charts, tables, captions, arrows, and relationships. Report text-layer mismatches.
-- `verify_text_and_visual`: extracted text exists but is medium quality. Compare extracted text to the rendered page, correct obvious errors, preserve `[unclear]`, and analyze visual elements.
-- `full_vision_ocr`: extracted text is bad/empty, the page is scanned, `--force-full-vision` is set, or the source is an image. OCR visible text and recover tables/figures/diagrams with uncertainty markers.
+- `text_only`: extracted PDF text is good and visual density is low. Normalize extracted text into ordered `content_blocks`. Do not run vision analysis or add visual claims.
+- `visual_focus`: extracted PDF text is good and visual density is medium/high. Keep extracted text as the primary text source, but use the image to produce ordered `content_blocks` that preserve visible reading flow, including captions, figures, tables, equations, footnotes, and page numbers.
+- `verify_text_and_visual`: extracted text exists but is medium quality. Compare extracted text to the rendered page, correct obvious errors, preserve `[unclear]`, and produce ordered `content_blocks` from the visible reading flow.
+- `full_vision_ocr`: extracted text is bad/empty, the page is scanned, `--force-full-vision` is set, or the source is an image. OCR visible text into ordered `content_blocks` and recover tables/figures/diagrams with uncertainty markers.
 
 Default route mapping:
 
@@ -213,41 +215,33 @@ After a normal run with no visual routes, the work run directory is removed. If 
 
 ## Page Markdown Contract
 
-Each page Markdown follows:
+Each page Markdown should read as a natural original-flow transcription, not a diagnostic report. Keep hidden comments for provenance, then emit the visible content in page reading order:
 
 ```md
 <!-- source: original_filename.pdf -->
 <!-- page: 0001 -->
-<!-- route: visual_focus -->
+<!-- route: full_vision_ocr -->
 
-# Page 1
+그림 1  피스톤을 앞뒤로 움직이면 종파가 관 내의 공기를 통해서 전달된다.
 
-## Extracted Text
+[Figure: 그림 1]
+피스톤, 관, 공기 라벨, 압축 영역과 희박 영역이 보인다.
 
-...
+공기는 앞으로 밀려 다음 칸의 유체를 압축하고 압축의 펄스는 관을 따라 진행한다.
 
-## Visual Annotations
+그림 2  펄스(압축대)가 유체로 채워진 관을 따라 속력 v로 오른쪽으로 진행한다.
 
-...
+[Figure: 그림 2]
+관 내부에 압축대, 점 P/Q/R, 압력 p 및 p+Δp, 속도 v 및 v+Δv가 보인다.
 
-## Tables
-
-...
-
-## Figures / Charts / Diagrams
-
-...
-
-## Emphasis / Styling
-
-...
-
-## Warnings
-
-...
+210 | Part II  실험
 ```
 
-For `text_only`, visual sections may be omitted and the extracted text comes from the PDF text layer. For `visual_focus`, body text must come from the PDF text layer, not whole-page re-OCR. For `full_vision_ocr`, text comes from actual image-based recognition and unreadable content must be `[unclear]`.
+Do not emit visible sections named `Extracted Text`, `Visual Annotations`, `Tables`, `Figures / Charts / Diagrams`, `Emphasis / Styling`, or `Warnings` in the final OCR Markdown. For `visual_focus`, body text must come from the PDF text layer, not whole-page re-OCR, but the image decides where blocks belong. For `full_vision_ocr`, text comes from actual image-based recognition and unreadable content must be `[unclear]`.
+
+For multi-column pages, preserve coherent reading regions. Do not interleave left-column and right-column lines merely because their vertical positions are similar.
+
+Figures and diagrams should be placed where they appear in the page reading flow. Describe only visible labels, captions, components, arrows, boxes, and unreadable areas. Do not interpret the underlying concept beyond what is visible.
 
 ## JSON Contracts
 
@@ -260,6 +254,21 @@ Page JSON:
   "route": "visual_focus",
   "text_quality": "good",
   "visual_density": "high",
+  "content_blocks": [
+    {
+      "type": "paragraph",
+      "text": "Visible paragraph text."
+    },
+    {
+      "type": "figure",
+      "label": "그림 1",
+      "text": "Visible labels and neutral visual transcription."
+    },
+    {
+      "type": "paragraph",
+      "text": "Next visible paragraph text."
+    }
+  ],
   "text_markdown": "",
   "visual_annotations": [],
   "tables": [],
@@ -269,6 +278,8 @@ Page JSON:
   "uncertainties": []
 }
 ```
+
+`content_blocks` is the primary final-Markdown source. The other visual fields are optional metadata and fallback compatibility fields; they must not drive the user-facing Markdown when `content_blocks` exists.
 
 Batch summary JSON:
 
@@ -323,13 +334,13 @@ If dependencies are missing, scripts should fail with installation guidance rath
 Setup check only:
 
 ```bash
-python scripts/setup_dependencies.py --check
+python3 scripts/setup_dependencies.py --check
 ```
 
 Setup install:
 
 ```bash
-python scripts/setup_dependencies.py --install
+python3 scripts/setup_dependencies.py --install
 ```
 
 In normal skill use, Codex should prefer `batch_ocr.py --auto-install-deps` so setup happens before processing and the user only supplies files.
