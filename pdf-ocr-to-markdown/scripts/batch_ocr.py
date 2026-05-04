@@ -35,10 +35,12 @@ from extract_pdf_text import (  # noqa: E402
 )
 from merge_outputs import (  # noqa: E402
     build_intended_tree,
+    merge_raw_visual_json,
     merge_file_outputs,
     normalize_text_to_markdown,
     page_json_template,
     sidecar_path,
+    sidecar_paths,
     write_batch_summary,
     write_json,
     write_page_artifacts,
@@ -191,12 +193,17 @@ def _sidecar_path(source_path: Path, suffix: str, run_id: str) -> Path:
     return sidecar_path(source_path, suffix, run_id)
 
 
-def write_sidecar_outputs(source_path: Path, output: dict[str, Any], run_id: str) -> dict[str, str]:
-    sidecars = {
-        "markdown": _sidecar_path(source_path, ".md", run_id),
-        "json": _sidecar_path(source_path, ".json", run_id),
-        "quality_report": _sidecar_path(source_path, ".quality.md", run_id),
-    }
+def write_sidecar_outputs(
+    source_path: Path,
+    output: dict[str, Any],
+    run_id: str,
+    planned_sidecars: dict[str, str] | None = None,
+) -> dict[str, str]:
+    sidecars = (
+        {key: Path(value) for key, value in planned_sidecars.items()}
+        if planned_sidecars
+        else sidecar_paths(source_path, run_id)
+    )
     shutil.copy2(output["final_md"], sidecars["markdown"])
     shutil.copy2(output["final_json"], sidecars["json"])
     shutil.copy2(output["quality_report"], sidecars["quality_report"])
@@ -318,9 +325,7 @@ def load_raw_visual_output(raw_dir: Path, existing: dict[str, Any]) -> dict[str,
     md_path = raw_dir / f"page_{page:04d}.md"
     if json_path.exists():
         raw = json.loads(json_path.read_text(encoding="utf-8"))
-        merged = dict(existing)
-        for key in raw:
-            merged[key] = raw[key]
+        merged = merge_raw_visual_json(raw, existing)
         merged["raw_visual_output"] = str(json_path)
         return merged
     if md_path.exists():
@@ -419,6 +424,7 @@ def write_visual_instructions(metadata_dir: Path, prompt_queue: list[dict[str, A
 def process_file(
     record: dict[str, Any],
     file_slug: str,
+    planned_sidecars: dict[str, str],
     out_run: Path,
     work_run: Path,
     work_dirs: dict[str, Path],
@@ -511,6 +517,7 @@ def process_file(
         "langs": args.langs,
         "workers": args.workers,
         "dependency_report": deps,
+        "planned_sidecars": planned_sidecars,
     }
     write_json(metadata_dir / "prompt_queue.json", prompt_queue)
     write_visual_instructions(metadata_dir, prompt_queue, work_run)
@@ -563,12 +570,17 @@ def run_dry_run(args: argparse.Namespace, input_paths: list[Path]) -> int:
     ensure_work_layout(work_run)
 
     used_slugs: set[str] = set()
+    used_sidecar_paths: set[Path] = set()
     file_plans: list[dict[str, Any]] = []
     route_counts = empty_route_counts()
     estimated_pages = 0
     for record in valid:
         source = Path(record["path"])
         slug = slugify_filename(record["name"], used_slugs)
+        planned_sidecars = {
+            key: str(path)
+            for key, path in sidecar_paths(source, run_id, used_sidecar_paths).items()
+        }
         if record["kind"] == "image":
             page_count: int | None = 1
             planned_route = "full_vision_ocr"
@@ -587,11 +599,7 @@ def run_dry_run(args: argparse.Namespace, input_paths: list[Path]) -> int:
                 "kind": record["kind"],
                 "estimated_pages": page_count,
                 "planned_route": planned_route,
-                "planned_sidecars": {
-                    "markdown": str(_sidecar_path(source, ".md", run_id)),
-                    "json": str(_sidecar_path(source, ".json", run_id)),
-                    "quality_report": str(_sidecar_path(source, ".quality.md", run_id)),
-                },
+                "planned_sidecars": planned_sidecars,
             }
         )
 
@@ -636,7 +644,7 @@ def run_dry_run(args: argparse.Namespace, input_paths: list[Path]) -> int:
     write_batch_summary(out_run, summary)
     print("\n".join(progress), flush=True)
     print("\nIntended output tree:\n" + manifest["intended_tree"], flush=True)
-    cleanup_workdir(work_run, out_run, keep_work=False)
+    cleanup_workdir(work_run, out_run, keep_work=False, force=True)
     return 0 if not validation_failures else 1
 
 
@@ -688,18 +696,33 @@ def run(args: argparse.Namespace) -> int:
     generated_outputs = 0
     merged_files = 0
 
-    file_records: list[tuple[dict[str, Any], str]] = []
+    used_sidecar_paths: set[Path] = set()
+    file_records: list[tuple[dict[str, Any], str, dict[str, str]]] = []
     for record in valid:
-        file_records.append((record, slugify_filename(record["name"], used_slugs)))
+        source = Path(record["path"])
+        planned_sidecars = {
+            key: str(path)
+            for key, path in sidecar_paths(source, run_id, used_sidecar_paths).items()
+        }
+        file_records.append((record, slugify_filename(record["name"], used_slugs), planned_sidecars))
 
-    for record, slug in file_records:
+    for record, slug, planned_sidecars in file_records:
         try:
-            output, file_errors, warnings = process_file(record, slug, out_run, work_run, work_dirs, args, deps)
+            output, file_errors, warnings = process_file(
+                record,
+                slug,
+                planned_sidecars,
+                out_run,
+                work_run,
+                work_dirs,
+                args,
+                deps,
+            )
             if output is None:
                 continue
             processed_files.append(record["path"])
             outputs.extend([output["final_md"], output["final_json"], output["quality_report"]])
-            sidecars = write_sidecar_outputs(Path(record["path"]), output, run_id)
+            sidecars = write_sidecar_outputs(Path(record["path"]), output, run_id, planned_sidecars)
             output["sidecars"] = sidecars
             sidecar_outputs.append({"source_file": record["path"], **sidecars})
             outputs.extend(sidecars.values())
@@ -750,7 +773,12 @@ def run(args: argparse.Namespace) -> int:
 
     completion_status = compute_completion_status(batch_errors, route_counts)
     keep_work_for_visual_pass = completion_status == "text_extraction_complete_visual_pending"
-    cleanup = cleanup_workdir(work_run, out_run, keep_work=args.keep_work or keep_work_for_visual_pass)
+    cleanup = cleanup_workdir(
+        work_run,
+        out_run,
+        keep_work=args.keep_work or keep_work_for_visual_pass,
+        force=True,
+    )
     print_and_store(
         progress,
         "[9/9] Cleanup complete: "

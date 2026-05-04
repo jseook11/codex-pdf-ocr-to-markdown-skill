@@ -15,3 +15,4 @@ This project follows a simple date-based changelog until versioned releases are 
 - Added public repository docs and a copy/paste Codex installation prompt.
 - Changed generated sidecar names from stacked-dot forms to underscore-separated forms, such as `sample_ocr.md` and `sample_ocr_quality.md`.
 - Moved dependency setup guidance into installation so normal skill use does not run dependency installation on every OCR request.
+- Hardened sidecar collision handling, raw visual JSON validation, Markdown path privacy, cleanup path guards, and PDF diff handling.

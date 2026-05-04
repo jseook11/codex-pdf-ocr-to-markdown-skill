@@ -25,6 +25,13 @@ PAGE_JSON_KEYS = {
     "warnings",
     "uncertainties",
 }
+TRUSTED_RAW_IDENTITY_KEYS = {"source_file", "page", "route"}
+TRUSTED_RAW_STATE_KEYS = TRUSTED_RAW_IDENTITY_KEYS | {"text_quality", "visual_density"}
+SIDECAR_SUFFIXES = {
+    "markdown": ".md",
+    "json": ".json",
+    "quality_report": ".quality.md",
+}
 
 
 def _safe_sidecar_component(value: str) -> str:
@@ -32,32 +39,71 @@ def _safe_sidecar_component(value: str) -> str:
     return safe or "source"
 
 
-def sidecar_path(source_path: Path, suffix: str, run_id: str) -> Path:
-    safe_stem = _safe_sidecar_component(source_path.stem or source_path.name or "source")
+def _sidecar_stem(source_path: Path) -> str:
+    return _safe_sidecar_component(source_path.stem or source_path.name or "source")
+
+
+def _sidecar_label_and_extension(suffix: str) -> tuple[str, str]:
     suffix_parts = [part for part in suffix.lstrip(".").split(".") if part]
     if not suffix_parts:
         suffix_parts = ["txt"]
     extension = _safe_sidecar_component(suffix_parts[-1])
     label_parts = ["ocr", *suffix_parts[:-1]]
     label = "_".join(_safe_sidecar_component(part) for part in label_parts)
+    return label, extension
+
+
+def _sidecar_path_for_stem(source_path: Path, safe_stem: str, suffix: str) -> Path:
+    label, extension = _sidecar_label_and_extension(suffix)
     return source_path.with_name(f"{safe_stem}_{label}.{extension}")
+
+
+def sidecar_path(source_path: Path, suffix: str, run_id: str) -> Path:
+    return _sidecar_path_for_stem(source_path, _sidecar_stem(source_path), suffix)
+
+
+def sidecar_paths(
+    source_path: Path,
+    run_id: str,
+    used_paths: set[Path] | None = None,
+) -> dict[str, Path]:
+    base_stem = _sidecar_stem(source_path)
+    counter = 1
+    while True:
+        safe_stem = base_stem if counter == 1 else f"{base_stem}_{counter}"
+        candidates = {
+            key: _sidecar_path_for_stem(source_path, safe_stem, suffix)
+            for key, suffix in SIDECAR_SUFFIXES.items()
+        }
+        if used_paths is None or not any(path in used_paths for path in candidates.values()):
+            if used_paths is not None:
+                used_paths.update(candidates.values())
+            return candidates
+        counter += 1
 
 
 def _sidecar_path(source_path: Path, suffix: str, run_id: str) -> Path:
     return sidecar_path(source_path, suffix, run_id)
 
 
+def _planned_sidecar_paths(manifest: dict[str, Any]) -> dict[str, Path] | None:
+    planned = manifest.get("planned_sidecars")
+    if not isinstance(planned, dict):
+        return None
+    sidecars: dict[str, Path] = {}
+    for key in SIDECAR_SUFFIXES:
+        value = planned.get(key)
+        if not value:
+            return None
+        sidecars[key] = Path(value)
+    return sidecars
 
 def write_sidecar_outputs(manifest: dict[str, Any], output: dict[str, Any]) -> dict[str, str]:
     source_path = Path(manifest.get("source_path", ""))
     run_id = str(manifest.get("run_id") or "run")
     if not source_path:
         return {}
-    sidecars = {
-        "markdown": _sidecar_path(source_path, ".md", run_id),
-        "json": _sidecar_path(source_path, ".json", run_id),
-        "quality_report": _sidecar_path(source_path, ".quality.md", run_id),
-    }
+    sidecars = _planned_sidecar_paths(manifest) or sidecar_paths(source_path, run_id)
     shutil.copy2(output["final_md"], sidecars["markdown"])
     shutil.copy2(output["final_json"], sidecars["json"])
     shutil.copy2(output["quality_report"], sidecars["quality_report"])
@@ -75,6 +121,46 @@ def write_json(path: str | Path, data: Any) -> None:
     file_path = Path(path)
     file_path.parent.mkdir(parents=True, exist_ok=True)
     file_path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+def _same_identity_value(key: str, expected: Any, actual: Any) -> bool:
+    if key == "page":
+        try:
+            return int(expected) == int(actual)
+        except (TypeError, ValueError):
+            return False
+    return str(expected) == str(actual)
+
+
+def _validate_content_blocks(value: Any) -> None:
+    if not isinstance(value, list):
+        raise ValueError("raw visual output content_blocks must be a list")
+    for index, block in enumerate(value):
+        if isinstance(block, str):
+            continue
+        if not isinstance(block, dict):
+            raise ValueError(f"raw visual output content_blocks[{index}] must be an object or string")
+        block_type = block.get("type")
+        if block_type is not None and not isinstance(block_type, str):
+            raise ValueError(f"raw visual output content_blocks[{index}].type must be a string")
+        for key in ("text", "markdown", "content", "summary", "label", "title"):
+            if key in block and block[key] is not None and not isinstance(block[key], str):
+                raise ValueError(f"raw visual output content_blocks[{index}].{key} must be a string")
+
+
+def merge_raw_visual_json(raw: dict[str, Any], existing: dict[str, Any]) -> dict[str, Any]:
+    for key in TRUSTED_RAW_IDENTITY_KEYS:
+        if key in raw and not _same_identity_value(key, existing.get(key), raw[key]):
+            raise ValueError(f"raw visual output {key} does not match the planned page")
+
+    page_json = dict(existing)
+    for key in PAGE_JSON_KEYS - TRUSTED_RAW_STATE_KEYS:
+        if key not in raw:
+            continue
+        if key == "content_blocks":
+            _validate_content_blocks(raw[key])
+        page_json[key] = raw[key]
+    return page_json
 
 
 def _as_markdown_list(items: list[Any], empty: str = "Not applicable.") -> str:
@@ -264,7 +350,7 @@ def merge_file_outputs(
     final_md_parts = [
         f"# {manifest.get('source_file', file_dir.name)}",
         "",
-        f"- Source path: `{manifest.get('source_path', '')}`",
+        f"- Source file: `{manifest.get('source_file', file_dir.name)}`",
         f"- Pages: {len(pages)}",
         f"- Status: {manifest.get('status', 'processed')}",
         "",
@@ -395,9 +481,7 @@ def _raw_to_page_json(raw_path: Path, existing: dict[str, Any]) -> dict[str, Any
     page_json = dict(existing)
     if raw_path.suffix.lower() == ".json":
         raw = json.loads(raw_path.read_text(encoding="utf-8"))
-        for key in PAGE_JSON_KEYS:
-            if key in raw:
-                page_json[key] = raw[key]
+        page_json = merge_raw_visual_json(raw, existing)
     else:
         raw_text = raw_path.read_text(encoding="utf-8").strip()
         page_json["text_markdown"] = raw_text

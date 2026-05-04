@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import importlib.util
+import json
 import sys
 import tempfile
 import unittest
@@ -61,6 +62,34 @@ class VisualPassInstructionTests(unittest.TestCase):
         self.assertIn("local OCR engines are not this visual pass", instructions)
 
 
+class RawVisualOutputTests(unittest.TestCase):
+    def test_raw_visual_json_rejects_identity_mismatch(self) -> None:
+        batch_ocr = load_batch_ocr()
+
+        with tempfile.TemporaryDirectory() as tmp:
+            raw_dir = Path(tmp)
+            (raw_dir / "page_0001.json").write_text(
+                json.dumps(
+                    {
+                        "source_file": "other.pdf",
+                        "page": 1,
+                        "route": "full_vision_ocr",
+                        "content_blocks": [{"type": "paragraph", "text": "text"}],
+                    }
+                ),
+                encoding="utf-8",
+            )
+            existing = {
+                "source_file": "source.pdf",
+                "page": 1,
+                "route": "full_vision_ocr",
+                "content_blocks": [],
+            }
+
+            with self.assertRaises(ValueError):
+                batch_ocr.load_raw_visual_output(raw_dir, existing)
+
+
 class SidecarFilenameTests(unittest.TestCase):
     def test_sidecar_filename_uses_underscores_for_non_extension_dots(self) -> None:
         batch_ocr = load_batch_ocr()
@@ -81,6 +110,35 @@ class SidecarFilenameTests(unittest.TestCase):
 
 
 class CleanupTests(unittest.TestCase):
+    def test_cleanup_rejects_paths_outside_ocr_work_run_dirs(self) -> None:
+        batch_ocr = load_batch_ocr()
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            unrelated = root / "important" / "run_20260504_120000"
+            unrelated.mkdir(parents=True)
+            (unrelated / "keep.txt").write_text("do not delete", encoding="utf-8")
+
+            with self.assertRaises(ValueError):
+                batch_ocr.cleanup_workdir(unrelated, keep_work=False)
+
+            self.assertTrue(unrelated.exists())
+            self.assertTrue((unrelated / "keep.txt").exists())
+
+    def test_cleanup_force_allows_internally_verified_custom_run_dir(self) -> None:
+        batch_ocr = load_batch_ocr()
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            custom_run = root / "custom_work" / "run_20260504_120000"
+            custom_run.mkdir(parents=True)
+            (custom_run / "temporary.txt").write_text("delete me", encoding="utf-8")
+
+            cleanup = batch_ocr.cleanup_workdir(custom_run, keep_work=False, force=True)
+
+            self.assertFalse(custom_run.exists())
+            self.assertEqual(str(custom_run), cleanup["work_dir"])
+
     def test_cleanup_can_remove_internal_run_artifacts_while_preserving_sidecars(self) -> None:
         batch_ocr = load_batch_ocr()
 

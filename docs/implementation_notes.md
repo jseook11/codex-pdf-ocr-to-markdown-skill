@@ -65,9 +65,18 @@
 - User feedback: generated names like `file.name.ocr.quality.md` look like stacked extensions and can be misread by Finder or downstream tooling.
 - Change: sidecar filenames now replace non-extension dots and separators with `_`, while preserving only the final real output extension. For example, `file.name.pdf` writes `file_name_ocr.md`, `file_name_ocr.json`, and `file_name_ocr_quality.md`.
 - Change: both `batch_ocr.py` and `merge_outputs.py` use the same sidecar path helper so direct text-only runs and later visual merges write the same filenames.
+- Review hardening: colliding safe stems in the same folder are now disambiguated with `_2`, `_3`, and so on before `_ocr`.
 
 ### Install-time dependency setup
 
 - User feedback: dependency installation should be part of skill installation rather than a repeated layer every time the skill is invoked.
 - Change: README install prompts now instruct agents to run `scripts/setup_dependencies.py --install` once after copying the skill, then verify with `--check`.
 - Change: normal SKILL usage no longer includes `--auto-install-deps`; that option remains available only for explicit repair or direct-script convenience.
+
+### Code review hardening
+
+- Change: final user-facing Markdown now shows `Source file` instead of embedding the absolute local source path; absolute paths remain in internal JSON metadata.
+- Change: raw visual JSON is validated against trusted `source_file`, `page`, and `route` values, cannot overwrite trusted identity/classification fields, and must provide list-shaped `content_blocks`.
+- Change: `cleanup_workdir.py` refuses to delete paths outside `.ocr_work/run_*` and `.ocr_work/ocr_output/run_*` unless an explicit force repair path is used; `batch_ocr.py` uses that force path only for run directories it just created from user-provided custom roots.
+- Change: `.gitattributes` marks PDFs as binary so diff whitespace checks do not scan text-form PDF fixture bytes.
+- Repo configuration: local `origin` was updated to `https://github.com/jseook11/codex-pdf-ocr-to-markdown-skill.git`.

@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import importlib.util
+import json
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -36,8 +38,44 @@ class SidecarFilenameTests(unittest.TestCase):
             merge_outputs._sidecar_path(source, ".quality.md", "run_20260504_120000"),
         )
 
+    def test_sidecar_paths_disambiguate_colliding_safe_stems(self) -> None:
+        merge_outputs = load_merge_outputs()
+        used: set[Path] = set()
+
+        first = merge_outputs.sidecar_paths(Path("/tmp/a.b.png"), "run", used)
+        second = merge_outputs.sidecar_paths(Path("/tmp/a_b.png"), "run", used)
+
+        self.assertEqual(Path("/tmp/a_b_ocr.md"), first["markdown"])
+        self.assertEqual(Path("/tmp/a_b_2_ocr.md"), second["markdown"])
+        self.assertEqual(Path("/tmp/a_b_2_ocr.json"), second["json"])
+        self.assertEqual(Path("/tmp/a_b_2_ocr_quality.md"), second["quality_report"])
+
 
 class BuildPageMarkdownTests(unittest.TestCase):
+    def test_final_markdown_uses_source_filename_not_absolute_path(self) -> None:
+        merge_outputs = load_merge_outputs()
+
+        with tempfile.TemporaryDirectory() as tmp:
+            file_dir = Path(tmp)
+            pages_dir = file_dir / "pages"
+            pages_dir.mkdir()
+            (pages_dir / "page_0001.json").write_text(
+                json.dumps({"source_file": "client.pdf", "page": 1, "route": "text_only"}),
+                encoding="utf-8",
+            )
+            (pages_dir / "page_0001.md").write_text("visible text\n", encoding="utf-8")
+            manifest = {
+                "source_file": "client.pdf",
+                "source_path": "/Users/person/client/client.pdf",
+                "status": "processed",
+            }
+
+            output = merge_outputs.merge_file_outputs(file_dir, manifest, [], [])
+            markdown = Path(output["final_md"]).read_text(encoding="utf-8")
+
+        self.assertIn("- Source file: `client.pdf`", markdown)
+        self.assertNotIn("/Users/person/client/client.pdf", markdown)
+
     def test_content_blocks_render_as_natural_reading_flow(self) -> None:
         merge_outputs = load_merge_outputs()
         page_json = {
@@ -99,6 +137,60 @@ class BuildPageMarkdownTests(unittest.TestCase):
         self.assertIn("첫 문단\n\n둘째 문단", markdown)
         self.assertNotIn("## Extracted Text", markdown)
         self.assertNotIn("## Warnings", markdown)
+
+
+class RawVisualOutputTests(unittest.TestCase):
+    def test_raw_visual_json_rejects_identity_mismatch(self) -> None:
+        merge_outputs = load_merge_outputs()
+
+        with tempfile.TemporaryDirectory() as tmp:
+            raw_path = Path(tmp) / "page_0001.json"
+            raw_path.write_text(
+                json.dumps(
+                    {
+                        "source_file": "other.pdf",
+                        "page": 1,
+                        "route": "full_vision_ocr",
+                        "content_blocks": [{"type": "paragraph", "text": "text"}],
+                    }
+                ),
+                encoding="utf-8",
+            )
+            existing = {
+                "source_file": "source.pdf",
+                "page": 1,
+                "route": "full_vision_ocr",
+                "content_blocks": [],
+            }
+
+            with self.assertRaises(ValueError):
+                merge_outputs._raw_to_page_json(raw_path, existing)
+
+    def test_raw_visual_json_rejects_invalid_content_blocks_shape(self) -> None:
+        merge_outputs = load_merge_outputs()
+
+        with tempfile.TemporaryDirectory() as tmp:
+            raw_path = Path(tmp) / "page_0001.json"
+            raw_path.write_text(
+                json.dumps(
+                    {
+                        "source_file": "source.pdf",
+                        "page": 1,
+                        "route": "full_vision_ocr",
+                        "content_blocks": {"type": "paragraph", "text": "text"},
+                    }
+                ),
+                encoding="utf-8",
+            )
+            existing = {
+                "source_file": "source.pdf",
+                "page": 1,
+                "route": "full_vision_ocr",
+                "content_blocks": [],
+            }
+
+            with self.assertRaises(ValueError):
+                merge_outputs._raw_to_page_json(raw_path, existing)
 
 
 if __name__ == "__main__":

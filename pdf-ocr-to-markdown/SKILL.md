@@ -133,6 +133,8 @@ python3 /path/to/pdf-ocr-to-markdown/scripts/merge_outputs.py \
 
 Prompt queue paths may be relative. Resolve them against the user's working directory where `batch_ocr.py` was run before opening images or writing raw outputs.
 
+Raw visual JSON must match the planned `source_file`, `page`, and `route`; mismatches are rejected. Raw visual JSON cannot override trusted identity fields, and `content_blocks` must be a list of text strings or block objects with string fields.
+
 Do not claim visual analysis is complete unless raw visual outputs have been supplied from an actual image inspection or a surrounding image-capable Codex session has analyzed the rendered page images. Do not write `content_blocks` with visual claims, `visual_annotations`, `tables`, `figures`, or `emphasis` from text-only context. Do not stop at `text_extraction_complete_visual_pending` merely because `tesseract` is unavailable.
 
 ## Routing Rules
@@ -207,6 +209,8 @@ testfile_ocr_quality.md
 
 For example, `testfile.v1.pdf` writes `testfile_v1_ocr.md`, `testfile_v1_ocr.json`, and `testfile_v1_ocr_quality.md`.
 
+If two files in the same folder normalize to the same safe sidecar stem, later files get `_2`, `_3`, and so on before `_ocr`. For example, `a.b.png` and `a_b.png` write `a_b_ocr.md` and `a_b_2_ocr.md`.
+
 Completion means these sidecar files exist and the hidden batch summary records `completion_status`. If visual routes remain unanalyzed because no image-capable pass was possible, report `text_extraction_complete_visual_pending` rather than `complete`. After completion, ask whether to remove hidden non-output work files; if confirmed, remove `.ocr_work/run_YYYYMMDD_HHMMSS/` and `.ocr_work/ocr_output/run_YYYYMMDD_HHMMSS/` while preserving sidecar outputs.
 
 Temporary work stays under:
@@ -221,7 +225,7 @@ Temporary work stays under:
     logs/
 ```
 
-After a normal direct CLI run with no visual routes, the work run directory is removed unless `--keep-work` is set. In agent use, prefer `--keep-work`, finish any visual pass, then ask the user in their language whether to delete hidden work artifacts that are not sidecar outputs. If they confirm, use `cleanup_workdir.py --delete-out-run` so the completed task leaves only the sidecar deliverables visible.
+After a normal direct CLI run with no visual routes, the work run directory is removed unless `--keep-work` is set. In agent use, prefer `--keep-work`, finish any visual pass, then ask the user in their language whether to delete hidden work artifacts that are not sidecar outputs. If they confirm, use `cleanup_workdir.py --delete-out-run` so the completed task leaves only the sidecar deliverables visible. The cleanup helper refuses to delete paths outside `.ocr_work/run_*` and `.ocr_work/ocr_output/run_*` unless an explicit force repair path is used.
 
 ## Page Markdown Contract
 

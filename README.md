@@ -91,6 +91,8 @@ sample_ocr_quality.md
 
 Dots inside the source filename are normalized to underscores in generated sidecar names. For example, `sample.v1.pdf` writes `sample_v1_ocr.md`, not `sample.v1.ocr.md`.
 
+If multiple files in the same folder normalize to the same sidecar stem, later files are disambiguated with `_2`, `_3`, and so on. For example, `a.b.png` and `a_b.png` produce `a_b_ocr.md` and `a_b_2_ocr.md`.
+
 Internal artifacts are written under hidden work directories:
 
 ```text
