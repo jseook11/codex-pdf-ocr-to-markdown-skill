@@ -34,6 +34,8 @@ Recover visible structure:
 
 For figures and diagrams, transcribe visible labels, captions, and components neutrally. Do not explain the underlying concept beyond what is visible. Place the figure block where it appears in the page reading flow.
 
+Preserve visible page numbers, running headers, and running footers at the page edge where they appear. Do not delete or hide them by heuristic; if you are unsure whether something is page furniture or body content, keep it visible.
+
 Mark unreadable text as `[unclear]`. Do not hallucinate numbers, labels, captions, axis values, legends, footnotes, or small print. If a table or chart is partly readable, include only the readable values and mark unclear cells explicitly.
 
 Return JSON matching the required shape. `content_blocks` is required and is the primary final-Markdown source. Keep legacy fields such as `visual_annotations`, `tables`, and `figures` only as optional metadata.

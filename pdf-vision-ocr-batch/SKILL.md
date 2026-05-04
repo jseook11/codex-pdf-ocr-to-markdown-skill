@@ -215,12 +215,10 @@ After a normal run with no visual routes, the work run directory is removed. If 
 
 ## Page Markdown Contract
 
-Each page Markdown should read as a natural original-flow transcription, not a diagnostic report. Keep hidden comments for provenance, then emit the visible content in page reading order:
+Each page Markdown should read as a natural original-flow transcription, not a diagnostic report. Keep only a hidden page boundary comment, then emit the visible content in page reading order:
 
 ```md
-<!-- source: original_filename.pdf -->
 <!-- page: 0001 -->
-<!-- route: full_vision_ocr -->
 
 그림 1  피스톤을 앞뒤로 움직이면 종파가 관 내의 공기를 통해서 전달된다.
 
@@ -239,9 +237,13 @@ Each page Markdown should read as a natural original-flow transcription, not a d
 
 Do not emit visible sections named `Extracted Text`, `Visual Annotations`, `Tables`, `Figures / Charts / Diagrams`, `Emphasis / Styling`, or `Warnings` in the final OCR Markdown. For `visual_focus`, body text must come from the PDF text layer, not whole-page re-OCR, but the image decides where blocks belong. For `full_vision_ocr`, text comes from actual image-based recognition and unreadable content must be `[unclear]`.
 
+Do not repeat `source` or `route` comments on every page in user-facing Markdown. Source provenance belongs in the file header, JSON, and quality report. Route diagnostics belong in JSON and quality reports.
+
 For multi-column pages, preserve coherent reading regions. Do not interleave left-column and right-column lines merely because their vertical positions are similar.
 
 Figures and diagrams should be placed where they appear in the page reading flow. Describe only visible labels, captions, components, arrows, boxes, and unreadable areas. Do not interpret the underlying concept beyond what is visible.
+
+Page numbers, running headers, and running footers should stay visible when they are visible in the source. Put them at the page edge where they appear in the reading flow. Do not delete or hide them by heuristic; losing real body text is worse than preserving a small amount of page furniture.
 
 ## JSON Contracts
 

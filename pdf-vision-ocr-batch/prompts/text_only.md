@@ -8,4 +8,6 @@ Do not infer diagrams, colors, charts, emphasis, or layout details that are not 
 
 Return JSON matching the required shape. Include `content_blocks` in natural reading order, using block types such as `heading`, `paragraph`, `list`, `footnote`, and `page_number`.
 
+Preserve visible page numbers, running headers, and running footers when they are present in the extracted text. Do not delete or hide them by heuristic.
+
 Do not output final Markdown with sections named `Extracted Text`, `Visual Annotations`, `Tables`, `Figures / Charts / Diagrams`, or `Emphasis / Styling`.

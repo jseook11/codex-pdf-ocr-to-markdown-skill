@@ -50,8 +50,9 @@ class BuildPageMarkdownTests(unittest.TestCase):
 
         markdown = merge_outputs.build_page_markdown(page_json)
 
-        self.assertIn("<!-- source: test.pdf -->", markdown)
         self.assertIn("<!-- page: 0001 -->", markdown)
+        self.assertNotIn("<!-- source:", markdown)
+        self.assertNotIn("<!-- route:", markdown)
         self.assertNotIn("## Extracted Text", markdown)
         self.assertNotIn("## Visual Annotations", markdown)
         self.assertNotIn("## Figures / Charts / Diagrams", markdown)

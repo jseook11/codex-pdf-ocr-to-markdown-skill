@@ -177,9 +177,7 @@ def page_json_template(
 
 
 def build_page_markdown(page_json: dict[str, Any]) -> str:
-    source_file = page_json.get("source_file", "")
     page = int(page_json.get("page") or 0)
-    route = page_json.get("route", "")
     page_label = f"{page:04d}" if page else "0000"
     text = page_json.get("text_markdown") or ""
     content_blocks = page_json.get("content_blocks") or []
@@ -189,9 +187,7 @@ def build_page_markdown(page_json: dict[str, Any]) -> str:
         body = text or "[unclear]"
 
     sections = [
-        f"<!-- source: {source_file} -->",
         f"<!-- page: {page_label} -->",
-        f"<!-- route: {route} -->",
         "",
         body,
     ]

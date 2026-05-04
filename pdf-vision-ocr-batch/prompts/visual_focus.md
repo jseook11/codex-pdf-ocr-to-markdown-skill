@@ -32,6 +32,8 @@ Report possible text-layer mismatches, missing labels, clipped text, or suspicio
 
 For figures and diagrams, transcribe visible labels, captions, and components neutrally. Do not explain the underlying concept beyond what is visible. Place the figure block where it appears in the page reading flow.
 
+Preserve visible page numbers, running headers, and running footers at the page edge where they appear. Do not delete or hide them by heuristic; if you are unsure whether something is page furniture or body content, keep it visible.
+
 Return JSON matching the required shape. `content_blocks` is required and is the primary final-Markdown source. Keep body text from the extracted text layer unless a visible mismatch must be reported. Keep legacy fields such as `visual_annotations`, `tables`, and `figures` only as optional metadata.
 
 Do not output final Markdown with sections named `Extracted Text`, `Visual Annotations`, `Tables`, `Figures / Charts / Diagrams`, or `Emphasis / Styling`.
