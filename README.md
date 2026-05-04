@@ -1,14 +1,16 @@
-Copy and paste this into Codex to install:
-
-```text
-Install the Codex skill from https://github.com/jseook11/codex-pdf-ocr-to-markdown-skill. Put the `pdf-ocr-to-markdown` skill folder into `~/.codex/skills/pdf-ocr-to-markdown`, verify the skill name is `pdf-ocr-to-markdown`, and tell me when it is ready to use.
-```
-
 # PDF OCR to Markdown
 
 A Codex skill for turning PDFs and images into sidecar Markdown, JSON, and quality reports.
 
 The skill preserves source files. It does not add an OCR layer to PDFs, rewrite PDFs, or create searchable replacement PDFs. Instead, it extracts visible or embedded document content into separate outputs such as `<file>.ocr.md`, `<file>.ocr.json`, and `<file>.ocr.quality.md`.
+
+## Quick Install
+
+Copy and paste this into Codex:
+
+```text
+Install the Codex skill from https://github.com/jseook11/codex-pdf-ocr-to-markdown-skill. Copy the repository's `pdf-ocr-to-markdown` skill folder into my user Codex skills directory, preferably `~/.agents/skills/pdf-ocr-to-markdown`. If my Codex setup uses `~/.codex/skills`, use that instead. Verify that the installed `SKILL.md` has `name: pdf-ocr-to-markdown`, reload skills if needed, and tell me when it is ready to use.
+```
 
 ## Features
 
@@ -22,13 +24,21 @@ The skill preserves source files. It does not add an OCR layer to PDFs, rewrite 
 
 ## Installation
 
-The easiest installation path is to paste the prompt at the top of this README into Codex.
+The easiest installation path is to paste the prompt above into Codex.
 
 Manual installation:
 
 ```bash
 git clone https://github.com/jseook11/codex-pdf-ocr-to-markdown-skill.git
 cd codex-pdf-ocr-to-markdown-skill
+
+mkdir -p ~/.agents/skills
+cp -R pdf-ocr-to-markdown ~/.agents/skills/pdf-ocr-to-markdown
+```
+
+If your Codex installation still uses the legacy `~/.codex/skills` location, copy the folder there instead:
+
+```bash
 mkdir -p ~/.codex/skills
 cp -R pdf-ocr-to-markdown ~/.codex/skills/pdf-ocr-to-markdown
 ```
@@ -40,9 +50,9 @@ After installation, ask Codex to use `$pdf-ocr-to-markdown` on PDFs or images.
 When a user asks an agent to install this skill from `https://github.com/jseook11/codex-pdf-ocr-to-markdown-skill`, the agent should:
 
 1. Clone or download the repository into a temporary location.
-2. Copy the repository's `pdf-ocr-to-markdown/` directory to `~/.codex/skills/pdf-ocr-to-markdown/`.
+2. Copy the repository's `pdf-ocr-to-markdown/` directory to `~/.agents/skills/pdf-ocr-to-markdown/`, unless the user's Codex setup uses `~/.codex/skills`.
 3. If that destination already exists, preserve a timestamped backup or ask before replacing it.
-4. Verify that `~/.codex/skills/pdf-ocr-to-markdown/SKILL.md` exists and its frontmatter contains `name: pdf-ocr-to-markdown`.
+4. Verify that the installed `SKILL.md` exists and its frontmatter contains `name: pdf-ocr-to-markdown`.
 5. Do not copy generated `.ocr_work/`, `.ocr.md`, `.ocr.json`, `.ocr.quality.md`, `__pycache__/`, or `.DS_Store` files.
 6. Report the installed path and tell the user they can invoke `$pdf-ocr-to-markdown`.
 
@@ -121,6 +131,8 @@ pdf-ocr-to-markdown/
 tests/
 docs/
 ```
+
+`prompts/` contains route-specific transcription instructions used by the skill, such as `text_only`, `visual_focus`, `verify_text_and_visual`, and `full_vision_ocr`.
 
 ## License
 
