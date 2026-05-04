@@ -48,8 +48,14 @@ When a user provides files and says things like "OCR this", "analyze this PDF", 
 4. Open `.ocr_work/ocr_output/run_YYYYMMDD_HHMMSS/batch_summary.json` and each file's `metadata/route_report.json`.
 5. If all pages are `text_only`, return the Markdown sidecar path next to each source file. The status is `complete`.
 6. If any page is routed to `visual_focus`, `verify_text_and_visual`, or `full_vision_ocr`, inspect `metadata/prompt_queue.json` and `metadata/visual_pass_instructions.md`.
-7. For each visual page, use Codex's local image-inspection capability on the rendered image listed in `prompt_queue.json` (for example, `view_image` with the resolved absolute PNG path when available). Read the matching generated prompt, inspect the image, and write raw page JSON to `expected_raw_json`. Do not check for or require `tesseract`; local OCR engines are not the visual pass. Write raw page JSON only after the rendered image has actually been inspected through an image-capable path. Never fill visual JSON from the extracted text, prompt text, filenames, or guesses alone.
-8. After writing raw page JSON to the expected `raw_agent_outputs/.../page_000N.json`, merge and update the Markdown sidecar:
+7. Count the visual pages in `prompt_queue.json`.
+   - If there are 1-2 visual pages, the main agent handles them directly.
+   - If there are 3 or more visual pages, do not auto-dispatch subagents. Report the visual page count and ask how to proceed unless the user already selected a visual mode. Canonical English wording: `79 visual pages found. Choose visual pass mode: reply m for main-agent sequential, s for experimental subagents, or p to leave pending.`
+   - Treat `m`, "main", "sequential", or localized equivalents as approval for main-agent sequential visual work. Treat `s`, "subagents", "parallel", `visual_workers=N`, a bare worker count such as `4`, or localized equivalents as explicit approval for experimental subagent visual work. Treat `p`, "pending", "skip", "no", or localized equivalents as approval to leave visual pages pending.
+   - If subagent mode is explicitly selected, use `visual_workers=2` unless the user gives a worker count. Clamp the worker count to the number of visual pages, and do not pass this agent-side setting to `batch_ocr.py` unless the script exposes that flag.
+   - If no image-capable path or feasible visual mode is available, report the remaining pages as visual-pending. Never skip visual pages because they seem less important.
+8. For each visual page, use Codex's local image-inspection capability on the rendered image listed in `prompt_queue.json` (for example, `view_image` with the resolved absolute PNG path when available). Read the matching generated prompt, inspect the image, and write raw page JSON to `expected_raw_json`. Do not check for or require `tesseract`; local OCR engines are not the visual pass. Write raw page JSON only after the rendered image has actually been inspected through an image-capable path. Never fill visual JSON from the extracted text, prompt text, filenames, or guesses alone.
+9. After writing raw page JSON to the expected `raw_agent_outputs/.../page_000N.json`, merge and update the Markdown sidecar:
 
    ```bash
    python3 /path/to/pdf-ocr-to-markdown/scripts/merge_outputs.py \
@@ -57,8 +63,8 @@ When a user provides files and says things like "OCR this", "analyze this PDF", 
      --work-run-dir .ocr_work/run_YYYYMMDD_HHMMSS
    ```
 
-9. After final Markdown sidecars exist, ask the user in the same language they used whether to delete hidden work files. The question must make clear that `<safe_stem>_ocr.md` will remain, and hidden `.ocr_work/...` run artifacts, including internal JSON and quality reports, will be removed. Do not delete those work files until the user explicitly confirms.
-10. If the user confirms cleanup, run:
+10. After final Markdown sidecars exist, ask the user in the same language they used whether to delete hidden work files. The question must make clear that `<safe_stem>_ocr.md` will remain, and hidden `.ocr_work/...` run artifacts, including internal JSON and quality reports, will be removed. Do not delete those work files until the user explicitly confirms.
+11. If the user confirms cleanup, run:
 
    ```bash
    python3 /path/to/pdf-ocr-to-markdown/scripts/cleanup_workdir.py \
@@ -67,7 +73,7 @@ When a user provides files and says things like "OCR this", "analyze this PDF", 
      --delete-out-run
    ```
 
-11. If the current runtime cannot attach images to a vision-capable model, be explicit: local extraction/rendering/routing is complete, but visual pages are pending. The status is `text_extraction_complete_visual_pending`, not `complete`, and you must not say "OCR complete".
+12. If the current runtime cannot attach images to a vision-capable model, be explicit: local extraction/rendering/routing is complete, but visual pages are pending. The status is `text_extraction_complete_visual_pending`, not `complete`, and you must not say "OCR complete".
 
 The user should not need to understand `extract_pdf_text.py`, `render_pages.py`, `classify_pages.py`, or `merge_outputs.py` unless they ask for debugging or customization.
 
@@ -110,6 +116,44 @@ The main script:
 ## Vision Honesty
 
 The bundled Python scripts cannot attach rendered images to a vision-capable model by themselves. In normal skill use, Codex should run the local pipeline, then perform the visual pass itself if the surrounding runtime supports image-capable inputs. In Codex, that means using the available local-image inspection path on the rendered PNG files, not looking for `tesseract` or another local OCR binary. The user should only see the limitation if the current runtime truly cannot inspect local images.
+
+## Visual Pass Modes
+
+The threshold is based on pages requiring image inspection after routing:
+
+- 0 visual pages: merge is already complete; no vision pass.
+- 1-2 visual pages: the main agent inspects and writes raw outputs directly.
+- 3+ visual pages: ask for a visual pass mode unless the user already selected one.
+
+For 3+ visual pages, use this canonical English question, localized to the user's OCR-request language:
+
+```text
+N visual pages found. Choose visual pass mode: reply m for main-agent sequential, s for experimental subagents, or p to leave pending.
+```
+
+Main-agent sequential (`m`) is the conservative Codex-only mode. It may be slow and context-heavy, but it avoids subagent orchestration overhead and is more predictable for one-off jobs.
+
+Subagent visual work (`s`) is experimental. Use it only when the user explicitly selects subagents, parallel processing, a worker count, or `visual_workers=N`. A benchmark on an 83-page document with 79 visual pages took longer with 4 subagents than a single-agent run, so subagents must not be the default for large OCR jobs. When dispatching, default to `visual_workers=2` unless the user overrides the count, but do not create more workers than visual pages. Split pages into deterministic, non-overlapping batches, preferably by source file and page order. Every visual page in `prompt_queue.json` must be assigned exactly once; do not drop pages based on perceived importance, visual density, repetition, or likely value.
+
+Pending (`p`) leaves visual pages unanalyzed and reports `text_extraction_complete_visual_pending`. Use this when the user wants only local extraction, declines visual work, or the runtime cannot inspect images.
+
+For bulk or production OCR, prefer a direct API/batch visual executor when one is available instead of Codex subagents. The current bundled scripts do not yet submit OpenAI Batch API jobs; until that exists, Codex visual modes are convenience/fallback paths, not the cost- or latency-optimized path.
+
+If subagent mode is selected, the main agent still uses the filesystem as the completion source of truth. Worker completion messages are advisory only. After dispatch, periodically check raw output progress with the bundled checker:
+
+```bash
+python3 /path/to/pdf-ocr-to-markdown/scripts/check_visual_outputs.py \
+  --run-out-dir .ocr_work/ocr_output/run_YYYYMMDD_HHMMSS \
+  --base-dir .
+```
+
+As soon as the checker reports `Ready to merge: yes`, stop waiting for worker final messages, run `merge_outputs.py`, and close any still-open worker sessions.
+
+Each worker receives only its assigned page entries: resolved absolute rendered-image paths, generated prompt paths, expected raw output paths, page number, source filename, route, text quality, and visual density. A worker should inspect each assigned image, write only the assigned `raw_agent_outputs/.../page_000N.json` or `.md` files, and avoid modifying merged outputs, source PDFs/images, route reports, prompts, or other workers' pages.
+
+Workers must process pages in a write-through loop. For each assigned page: open only that page's prompt and image, inspect the image, write that page's raw output immediately, then move to the next page. Do not inspect all assigned images first and write outputs at the end. Do not keep prior page OCR content in working context except for the minimum progress list of completed/missing page numbers. Each page output must stand alone and be saved before the worker starts the next page.
+
+Before merge, validate every raw output against its prompt queue entry. The checker verifies that every expected raw output exists, JSON `source_file`, `page`, and `route` match, and `content_blocks` is non-empty for JSON outputs. If all expected files pass validation, merge immediately even if some workers have not sent completion notifications. If some files are missing or invalid, wait only for the workers responsible for those pages or inspect the missing pages directly; otherwise those pages remain visual-pending and the final status is not `complete`.
 
 For pages routed to `visual_focus`, `verify_text_and_visual`, or `full_vision_ocr`, the raw visual result belongs at:
 
@@ -367,6 +411,7 @@ In normal skill use, Codex should call `batch_ocr.py` without `--auto-install-de
 - `scripts/render_pages.py`: standalone PDF renderer and image stager.
 - `scripts/classify_pages.py`: deterministic page classifier.
 - `scripts/merge_outputs.py`: file merge helper and raw visual-output refresh tool.
+- `scripts/check_visual_outputs.py`: prompt queue based visual-pass progress and raw-output validator.
 - `scripts/cleanup_workdir.py`: cleanup helper.
 
 Prompt templates are in `prompts/`. Example input and expected output layout are in `examples/`.
