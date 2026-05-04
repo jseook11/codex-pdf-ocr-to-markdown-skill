@@ -1,0 +1,127 @@
+Copy and paste this into Codex to install:
+
+```text
+Install the Codex skill from https://github.com/jseook11/codex-pdf-ocr-to-markdown-skill. Put the `pdf-ocr-to-markdown` skill folder into `~/.codex/skills/pdf-ocr-to-markdown`, verify the skill name is `pdf-ocr-to-markdown`, and tell me when it is ready to use.
+```
+
+# PDF OCR to Markdown
+
+A Codex skill for turning PDFs and images into sidecar Markdown, JSON, and quality reports.
+
+The skill preserves source files. It does not add an OCR layer to PDFs, rewrite PDFs, or create searchable replacement PDFs. Instead, it extracts visible or embedded document content into separate outputs such as `<file>.ocr.md`, `<file>.ocr.json`, and `<file>.ocr.quality.md`.
+
+## Features
+
+- Handles PDFs and common image files.
+- Extracts embedded PDF text when available.
+- Renders pages for visual inspection when layout or OCR quality requires it.
+- Routes pages as `text_only`, `visual_focus`, `verify_text_and_visual`, or `full_vision_ocr`.
+- Produces Markdown, JSON, page artifacts, route reports, and quality reports.
+- Keeps internal run artifacts under `.ocr_work/` and leaves final sidecar files next to the source.
+- Uses bundled scripts instead of ad hoc OCR code.
+
+## Installation
+
+The easiest installation path is to paste the prompt at the top of this README into Codex.
+
+Manual installation:
+
+```bash
+git clone https://github.com/jseook11/codex-pdf-ocr-to-markdown-skill.git
+cd codex-pdf-ocr-to-markdown-skill
+mkdir -p ~/.codex/skills
+cp -R pdf-ocr-to-markdown ~/.codex/skills/pdf-ocr-to-markdown
+```
+
+After installation, ask Codex to use `$pdf-ocr-to-markdown` on PDFs or images.
+
+## Agent Installation Instructions
+
+When a user asks an agent to install this skill from `https://github.com/jseook11/codex-pdf-ocr-to-markdown-skill`, the agent should:
+
+1. Clone or download the repository into a temporary location.
+2. Copy the repository's `pdf-ocr-to-markdown/` directory to `~/.codex/skills/pdf-ocr-to-markdown/`.
+3. If that destination already exists, preserve a timestamped backup or ask before replacing it.
+4. Verify that `~/.codex/skills/pdf-ocr-to-markdown/SKILL.md` exists and its frontmatter contains `name: pdf-ocr-to-markdown`.
+5. Do not copy generated `.ocr_work/`, `.ocr.md`, `.ocr.json`, `.ocr.quality.md`, `__pycache__/`, or `.DS_Store` files.
+6. Report the installed path and tell the user they can invoke `$pdf-ocr-to-markdown`.
+
+## Usage
+
+From Codex:
+
+```text
+Use $pdf-ocr-to-markdown to OCR these files into Markdown and JSON.
+```
+
+Direct script invocation from the installed skill folder:
+
+```bash
+python3 scripts/batch_ocr.py path/to/file.pdf --auto-install-deps
+```
+
+For Korean and English documents, the default language hint is `kor+eng`.
+
+## Outputs
+
+For an input named `sample.pdf`, final user-facing files are written next to the source:
+
+```text
+sample.pdf
+sample.ocr.md
+sample.ocr.json
+sample.ocr.quality.md
+```
+
+Internal artifacts are written under hidden work directories:
+
+```text
+.ocr_work/
+  run_YYYYMMDD_HHMMSS/
+  ocr_output/run_YYYYMMDD_HHMMSS/
+```
+
+Codex should ask before deleting hidden non-output work files after final sidecars exist.
+
+## Vision Honesty
+
+The Python scripts cannot attach page images to a vision-capable model by themselves. For visual routes, Codex must inspect the rendered image through an image-capable path before writing raw visual OCR output. The skill must report `text_extraction_complete_visual_pending` when visual pages remain unanalyzed.
+
+## Development
+
+Run tests:
+
+```bash
+python3 tests/test_batch_ocr.py -v
+python3 tests/test_merge_outputs.py -v
+```
+
+Compile-check scripts:
+
+```bash
+PYTHONPYCACHEPREFIX=/private/tmp/pdf-ocr-to-markdown-pycache python3 -m py_compile \
+  pdf-ocr-to-markdown/scripts/batch_ocr.py \
+  pdf-ocr-to-markdown/scripts/classify_pages.py \
+  pdf-ocr-to-markdown/scripts/cleanup_workdir.py \
+  pdf-ocr-to-markdown/scripts/extract_pdf_text.py \
+  pdf-ocr-to-markdown/scripts/merge_outputs.py \
+  pdf-ocr-to-markdown/scripts/render_pages.py \
+  pdf-ocr-to-markdown/scripts/setup_dependencies.py
+```
+
+## Repository Layout
+
+```text
+pdf-ocr-to-markdown/
+  SKILL.md
+  agents/openai.yaml
+  prompts/
+  scripts/
+  examples/
+tests/
+docs/
+```
+
+## License
+
+MIT. See [LICENSE](LICENSE).
