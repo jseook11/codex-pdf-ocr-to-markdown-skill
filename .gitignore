@@ -6,5 +6,6 @@ ocr_output/
 *_ocr.md
 *_ocr.json
 *_ocr_quality.md
+CODE_REVIEW_CHECKLIST.local.md
 .venv/
 venv/
