@@ -1,0 +1,4 @@
+interface:
+  display_name: "PDF Vision OCR Batch"
+  short_description: "PDFs/images to Markdown/JSON"
+  default_prompt: "Use $pdf-vision-ocr-batch to OCR these files into sidecar Markdown and JSON outputs."

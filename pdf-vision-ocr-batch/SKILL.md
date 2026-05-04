@@ -1,0 +1,347 @@
+---
+name: pdf-vision-ocr-batch
+description: OCR PDFs/images into separate Markdown/JSON outputs. Preserve originals; never create or modify PDFs. Use bundled scripts, not ad hoc OCR code. Mark visual pages pending unless images are actually inspected.
+---
+
+# PDF Vision OCR Batch
+
+Use this skill when the user provides PDFs or images and wants Codex to handle OCR, routing, visual-structure analysis, and final Markdown/JSON deliverables.
+
+This skill does **not** modify the source PDF, add an OCR layer to the PDF, or create a searchable replacement PDF. "OCR" here means reading visible or embedded page content and writing separate structured outputs such as `final.md`, `final.json`, page-level Markdown, page-level JSON, and quality reports.
+
+The default user experience should be: user gives files, Codex runs the bundled pipeline from the user's working directory, Codex decides the route per page, Codex performs the visual pass when it can actually inspect rendered images, and Codex reports sidecar Markdown/JSON output paths next to the source files.
+
+## Quick Start
+
+If the user asks Codex to OCR/analyze files, do not make them choose pipeline steps. From the user's current working directory, run the bundled script by absolute path:
+
+```bash
+python /path/to/pdf-vision-ocr-batch/scripts/batch_ocr.py file1.pdf file2.pdf image1.png --auto-install-deps
+```
+
+For Korean/English documents, the default language hint is already `kor+eng`. Only add options when the user asks for custom output locations, DPI, or work retention.
+
+Dry-run for skill verification:
+
+```bash
+python scripts/batch_ocr.py \
+  --file-list examples/example_input.md \
+  --out-dir /tmp/ocr_output_test \
+  --work-dir /tmp/ocr_work_test \
+  --dry-run
+```
+
+Use `--keep-work` or `--no-cleanup` internally when pages need a surrounding Codex visual pass, because rendered page images and generated prompt files live under the work directory.
+
+## Agent Behavior
+
+When a user provides files and says things like "OCR this", "analyze this PDF", "process these PDFs", or "extract everything":
+
+1. Treat the file paths as the only required input.
+2. Run with automatic setup from the user's current working directory, using the absolute path to this skill's script:
+
+   ```bash
+   python /path/to/pdf-vision-ocr-batch/scripts/batch_ocr.py <files...> --keep-work --auto-install-deps
+   ```
+
+3. If dependency installation requires approval in the current environment, request it once and continue after installation. Do not ask the user to manually type pip commands.
+4. Open `batch_summary.json` and each file's `metadata/route_report.json`.
+5. If all pages are `text_only`, return the sidecar output paths next to each source file and the batch summary path. The status is `complete`.
+6. If any page is routed to `visual_focus`, `verify_text_and_visual`, or `full_vision_ocr`, inspect `metadata/prompt_queue.json` and `metadata/visual_pass_instructions.md`.
+7. If the current Codex runtime can attach/render local images for vision analysis, analyze each listed rendered page image with the matching prompt. Write raw page JSON only after the rendered image has actually been inspected through an image-capable path. Never fill visual JSON from the extracted text, prompt text, filenames, or guesses alone.
+8. After writing raw page JSON to the expected `raw_agent_outputs/.../page_000N.json`, merge, update sidecar files, and delete the work directory:
+
+   ```bash
+   python /path/to/pdf-vision-ocr-batch/scripts/merge_outputs.py \
+     --run-out-dir ocr_output/run_YYYYMMDD_HHMMSS \
+     --work-run-dir .ocr_work/run_YYYYMMDD_HHMMSS \
+     --cleanup-work
+   ```
+
+9. After merging, return the sidecar Markdown/JSON/quality paths next to the source files plus `batch_summary.md`. The status is `complete`.
+10. If the current runtime cannot attach images to a vision-capable model, be explicit: local extraction/rendering/routing is complete, but visual pages are pending. The status is `text_extraction_complete_visual_pending`, not `complete`, and you must not say "OCR complete".
+
+The user should not need to understand `extract_pdf_text.py`, `render_pages.py`, `classify_pages.py`, or `merge_outputs.py` unless they ask for debugging or customization.
+
+## Workflow
+
+Run the batch script first unless the user asks for a specific lower-level step.
+
+```text
+input file list
+-> setup dependency check / install
+-> run directory creation
+-> file validation
+-> PDF text extraction
+-> PDF page rendering
+-> page quality classification
+-> route selection
+-> page-level OCR / visual prompt generation
+-> page-level output
+-> file-level merge
+-> batch-level report
+-> cleanup
+```
+
+The main script:
+
+1. Checks and, with `--auto-install-deps`, installs missing Python packages using `scripts/setup_dependencies.py`.
+2. Validates every path from positional inputs, `--files`, and/or `--file-list`.
+3. Creates unique `ocr_output/run_YYYYMMDD_HHMMSS/` and `.ocr_work/run_YYYYMMDD_HHMMSS/` directories.
+4. Extracts embedded PDF text page-by-page with `pdfplumber` or `pypdf`.
+5. Renders PDF pages with PyMuPDF into stable `page_0001.png` filenames.
+6. Treats image files as one-page documents routed to `full_vision_ocr`.
+7. Classifies each page with deterministic quality heuristics.
+8. Generates page-specific prompts for all four routes.
+9. Writes page Markdown/JSON artifacts, using extracted text for `text_only` and prompt-pending placeholders for visual routes unless raw visual output already exists.
+10. Merges page artifacts into `final.md`, `final.json`, and `quality_report.md`.
+11. Copies sidecar deliverables next to each source file as `<stem>.ocr.md`, `<stem>.ocr.json`, and `<stem>.ocr.quality.md`.
+12. Writes `batch_summary.md` and `batch_summary.json`.
+13. Cleans temporary work unless `--keep-work` or `--no-cleanup` is set.
+
+## Vision Honesty
+
+The bundled Python scripts cannot attach rendered images to a vision-capable model by themselves. In normal skill use, Codex should run the local pipeline, then perform the visual pass itself if the surrounding runtime supports image-capable inputs. The user should only see the limitation if the current runtime cannot attach images.
+
+For pages routed to `visual_focus`, `verify_text_and_visual`, or `full_vision_ocr`, the raw visual result belongs at:
+
+```text
+.ocr_work/run_YYYYMMDD_HHMMSS/raw_agent_outputs/source_slug/page_0001.json
+```
+
+or:
+
+```text
+.ocr_work/run_YYYYMMDD_HHMMSS/raw_agent_outputs/source_slug/page_0001.md
+```
+
+Then refresh merges with the bundled script by absolute path:
+
+```bash
+python /path/to/pdf-vision-ocr-batch/scripts/merge_outputs.py \
+  --run-out-dir ocr_output/run_YYYYMMDD_HHMMSS \
+  --work-run-dir .ocr_work/run_YYYYMMDD_HHMMSS \
+  --cleanup-work
+```
+
+Do not claim visual analysis is complete unless raw visual outputs have been supplied from an actual image inspection or a surrounding image-capable Codex session has analyzed the rendered page images. Do not write `visual_annotations`, `tables`, `figures`, or `emphasis` from text-only context.
+
+## Routing Rules
+
+Each page receives:
+
+```json
+{
+  "page": 1,
+  "text_quality": "good | medium | bad",
+  "visual_density": "low | medium | high",
+  "route": "text_only | visual_focus | verify_text_and_visual | full_vision_ocr",
+  "reasons": [],
+  "warnings": []
+}
+```
+
+Use these route meanings:
+
+- `text_only`: extracted PDF text is good and visual density is low. Normalize extracted text into Markdown. Do not run vision analysis.
+- `visual_focus`: extracted PDF text is good and visual density is medium/high. Keep extracted text as the primary text source. Use the image only for hierarchy, colors, emphasis, highlights, boxes, callouts, diagrams, charts, tables, captions, arrows, and relationships. Report text-layer mismatches.
+- `verify_text_and_visual`: extracted text exists but is medium quality. Compare extracted text to the rendered page, correct obvious errors, preserve `[unclear]`, and analyze visual elements.
+- `full_vision_ocr`: extracted text is bad/empty, the page is scanned, `--force-full-vision` is set, or the source is an image. OCR visible text and recover tables/figures/diagrams with uncertainty markers.
+
+Default route mapping:
+
+```text
+good + low visual density     -> text_only
+good + medium/high visual     -> visual_focus
+medium text quality           -> verify_text_and_visual
+bad text quality              -> full_vision_ocr
+```
+
+Quality heuristics include extracted text length, replacement/mojibake character ratio, excessive whitespace, one-character-per-line patterns, repeated garbage tokens, PDF image/vector object counts, table-like line density, suspiciously short text relative to page size, and image-file inputs.
+
+## Outputs
+
+Final outputs stay under the output run directory:
+
+```text
+ocr_output/
+  run_YYYYMMDD_HHMMSS/
+    batch_summary.md
+    batch_summary.json
+    files/
+      source_file_id/
+        final.md
+        final.json
+        quality_report.md
+        pages/
+          page_0001.md
+          page_0001.json
+        metadata/
+          manifest.json
+          route_report.json
+          errors.json
+          prompt_queue.json
+          visual_pass_instructions.md
+```
+
+`source_file_id` is a safe directory name derived from the source filename without preserving the original extension as a folder extension. For example, `testfile.pdf` becomes `testfile_pdf`. The original filename is still recorded in `metadata/manifest.json` and page JSON.
+
+The user-facing deliverables are also copied next to each source file:
+
+```text
+testfile.pdf
+testfile.ocr.md
+testfile.ocr.json
+testfile.ocr.quality.md
+```
+
+Completion means these sidecar files exist, the batch summary records `completion_status`, and the temporary work directory has been removed. If visual routes remain unanalyzed because no image-capable pass was possible, report `text_extraction_complete_visual_pending` rather than `complete`.
+
+Temporary work stays under:
+
+```text
+.ocr_work/
+  run_YYYYMMDD_HHMMSS/
+    rendered_pages/
+    extracted_text/
+    generated_prompts/
+    raw_agent_outputs/
+    logs/
+```
+
+After a normal run with no visual routes, the work run directory is removed. If visual routes remain pending, the script preserves the work directory so Codex can inspect rendered images. After raw visual outputs are merged, run `merge_outputs.py --cleanup-work` so the completed task leaves sidecar deliverables and no temporary work directory.
+
+## Page Markdown Contract
+
+Each page Markdown follows:
+
+```md
+<!-- source: original_filename.pdf -->
+<!-- page: 0001 -->
+<!-- route: visual_focus -->
+
+# Page 1
+
+## Extracted Text
+
+...
+
+## Visual Annotations
+
+...
+
+## Tables
+
+...
+
+## Figures / Charts / Diagrams
+
+...
+
+## Emphasis / Styling
+
+...
+
+## Warnings
+
+...
+```
+
+For `text_only`, visual sections may be omitted and the extracted text comes from the PDF text layer. For `visual_focus`, body text must come from the PDF text layer, not whole-page re-OCR. For `full_vision_ocr`, text comes from actual image-based recognition and unreadable content must be `[unclear]`.
+
+## JSON Contracts
+
+Page JSON:
+
+```json
+{
+  "source_file": "example.pdf",
+  "page": 1,
+  "route": "visual_focus",
+  "text_quality": "good",
+  "visual_density": "high",
+  "text_markdown": "",
+  "visual_annotations": [],
+  "tables": [],
+  "figures": [],
+  "emphasis": [],
+  "warnings": [],
+  "uncertainties": []
+}
+```
+
+Batch summary JSON:
+
+```json
+{
+  "run_id": "",
+  "input_files": [],
+  "processed_files": [],
+  "failed_files": [],
+  "total_pages": 0,
+  "routes": {
+    "text_only": 0,
+    "visual_focus": 0,
+    "verify_text_and_visual": 0,
+    "full_vision_ocr": 0
+  },
+  "outputs": [],
+  "warnings": [],
+  "errors": []
+}
+```
+
+Every successfully processed file must produce `final.md`, `final.json`, and `quality_report.md`. Missing files, unsupported files, dependency failures, and failed pages must be recorded in `errors.json` and `batch_summary.md`/`.json`.
+
+## Progress Metrics
+
+The main script prints and writes measurable checkpoints:
+
+```text
+[1/9] Input validation complete: N files found, M missing/invalid
+[2/9] Run directory created
+[3/9] PDF text extraction complete: X/Y pages extracted
+[4/9] Page rendering complete: X/Y pages rendered
+[5/9] Page classification complete: text_only=A, visual_focus=B, verify_text_and_visual=C, full_vision_ocr=D
+[6/9] Page-level prompts generated: X/Y pages
+[7/9] Page-level outputs collected/generated: X/Y pages
+[8/9] File-level merge complete: X/Y files
+[9/9] Cleanup complete: removed Z temporary files, kept K final artifacts
+```
+
+## Dependencies
+
+Preferred local dependencies:
+
+- Python 3
+- `pdfplumber` or `pypdf` for text extraction
+- `pymupdf` for rendering PDFs
+- `Pillow` for image metadata
+
+If dependencies are missing, scripts should fail with installation guidance rather than obscure tracebacks. Avoid network access unless the user explicitly allows dependency installation.
+
+Setup check only:
+
+```bash
+python scripts/setup_dependencies.py --check
+```
+
+Setup install:
+
+```bash
+python scripts/setup_dependencies.py --install
+```
+
+In normal skill use, Codex should prefer `batch_ocr.py --auto-install-deps` so setup happens before processing and the user only supplies files.
+
+## Bundled Scripts
+
+- `scripts/batch_ocr.py`: full batch coordinator and dry-run entrypoint. It writes separate Markdown/JSON outputs and never rewrites the source PDF.
+- `scripts/setup_dependencies.py`: checks and installs required local Python dependencies.
+- `scripts/extract_pdf_text.py`: standalone PDF text-layer extractor.
+- `scripts/render_pages.py`: standalone PDF renderer and image stager.
+- `scripts/classify_pages.py`: deterministic page classifier.
+- `scripts/merge_outputs.py`: file merge helper and raw visual-output refresh tool.
+- `scripts/cleanup_workdir.py`: cleanup helper.
+
+Prompt templates are in `prompts/`. Example input and expected output layout are in `examples/`.
