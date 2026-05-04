@@ -27,9 +27,9 @@ Sidecar deliverables are copied next to the source:
 ```text
 examples/
   sample_text.pdf
-  sample_text.ocr.md
-  sample_text.ocr.json
-  sample_text.ocr.quality.md
+  sample_text_ocr.md
+  sample_text_ocr.json
+  sample_text_ocr_quality.md
 ```
 
 Temporary files are written under `.ocr_work/run_YYYYMMDD_HHMMSS/`. Internal merge artifacts are written under `.ocr_work/ocr_output/run_YYYYMMDD_HHMMSS/`. In agent use, ask the user before deleting hidden work artifacts that are not sidecar outputs.

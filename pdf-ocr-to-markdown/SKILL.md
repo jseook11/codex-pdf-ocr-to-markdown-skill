@@ -57,7 +57,7 @@ When a user provides files and says things like "OCR this", "analyze this PDF", 
      --work-run-dir .ocr_work/run_YYYYMMDD_HHMMSS
    ```
 
-9. After final sidecars exist, ask the user in the same language they used whether to delete non-output work files. The question must make clear that `<stem>.ocr.md`, `<stem>.ocr.json`, and `<stem>.ocr.quality.md` will remain and hidden `.ocr_work/...` run artifacts will be removed. Do not delete those work files until the user explicitly confirms.
+9. After final sidecars exist, ask the user in the same language they used whether to delete non-output work files. The question must make clear that `<safe_stem>_ocr.md`, `<safe_stem>_ocr.json`, and `<safe_stem>_ocr_quality.md` will remain and hidden `.ocr_work/...` run artifacts will be removed. Do not delete those work files until the user explicitly confirms.
 10. If the user confirms cleanup, run:
 
    ```bash
@@ -103,7 +103,7 @@ The main script:
 8. Generates page-specific prompts for all four routes.
 9. Writes page Markdown/JSON artifacts, using extracted text for `text_only` and prompt-pending placeholders for visual routes unless raw visual output already exists.
 10. Merges page artifacts into `final.md`, `final.json`, and `quality_report.md`.
-11. Copies sidecar deliverables next to each source file as `<stem>.ocr.md`, `<stem>.ocr.json`, and `<stem>.ocr.quality.md`.
+11. Copies sidecar deliverables next to each source file as `<safe_stem>_ocr.md`, `<safe_stem>_ocr.json`, and `<safe_stem>_ocr_quality.md`.
 12. Writes `batch_summary.md` and `batch_summary.json`.
 13. Cleans temporary work unless `--keep-work` or `--no-cleanup` is set. In normal agent use, ask before deleting hidden work artifacts that are not sidecar outputs.
 
@@ -196,14 +196,16 @@ Internal merge artifacts stay under the hidden output run directory:
 
 `source_file_id` is a safe directory name derived from the source filename without preserving the original extension as a folder extension. For example, `testfile.pdf` becomes `testfile_pdf`. The original filename is still recorded in `metadata/manifest.json` and page JSON.
 
-The user-facing deliverables are also copied next to each source file:
+The user-facing deliverables are also copied next to each source file. Dots and other non-extension separators inside the source stem become underscores so generated names do not look like stacked extensions.
 
 ```text
 testfile.pdf
-testfile.ocr.md
-testfile.ocr.json
-testfile.ocr.quality.md
+testfile_ocr.md
+testfile_ocr.json
+testfile_ocr_quality.md
 ```
+
+For example, `testfile.v1.pdf` writes `testfile_v1_ocr.md`, `testfile_v1_ocr.json`, and `testfile_v1_ocr_quality.md`.
 
 Completion means these sidecar files exist and the hidden batch summary records `completion_status`. If visual routes remain unanalyzed because no image-capable pass was possible, report `text_extraction_complete_visual_pending` rather than `complete`. After completion, ask whether to remove hidden non-output work files; if confirmed, remove `.ocr_work/run_YYYYMMDD_HHMMSS/` and `.ocr_work/ocr_output/run_YYYYMMDD_HHMMSS/` while preserving sidecar outputs.
 

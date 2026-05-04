@@ -61,6 +61,25 @@ class VisualPassInstructionTests(unittest.TestCase):
         self.assertIn("local OCR engines are not this visual pass", instructions)
 
 
+class SidecarFilenameTests(unittest.TestCase):
+    def test_sidecar_filename_uses_underscores_for_non_extension_dots(self) -> None:
+        batch_ocr = load_batch_ocr()
+        source = Path("/tmp/source.name.v1.pdf")
+
+        self.assertEqual(
+            source.with_name("source_name_v1_ocr.md"),
+            batch_ocr._sidecar_path(source, ".md", "run_20260504_120000"),
+        )
+        self.assertEqual(
+            source.with_name("source_name_v1_ocr.json"),
+            batch_ocr._sidecar_path(source, ".json", "run_20260504_120000"),
+        )
+        self.assertEqual(
+            source.with_name("source_name_v1_ocr_quality.md"),
+            batch_ocr._sidecar_path(source, ".quality.md", "run_20260504_120000"),
+        )
+
+
 class CleanupTests(unittest.TestCase):
     def test_cleanup_can_remove_internal_run_artifacts_while_preserving_sidecars(self) -> None:
         batch_ocr = load_batch_ocr()
@@ -69,9 +88,9 @@ class CleanupTests(unittest.TestCase):
             root = Path(tmp)
             source_pdf = root / "source.pdf"
             source_pdf.write_text("pdf placeholder", encoding="utf-8")
-            sidecar_md = root / "source.ocr.md"
-            sidecar_json = root / "source.ocr.json"
-            sidecar_quality = root / "source.ocr.quality.md"
+            sidecar_md = root / "source_ocr.md"
+            sidecar_json = root / "source_ocr.json"
+            sidecar_quality = root / "source_ocr_quality.md"
             for path in (sidecar_md, sidecar_json, sidecar_quality):
                 path.write_text("final output", encoding="utf-8")
 

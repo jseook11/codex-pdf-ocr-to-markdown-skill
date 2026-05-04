@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import shutil
 from pathlib import Path
 from typing import Any
@@ -26,8 +27,25 @@ PAGE_JSON_KEYS = {
 }
 
 
+def _safe_sidecar_component(value: str) -> str:
+    safe = re.sub(r"[^A-Za-z0-9_-]+", "_", value).strip("_-")
+    return safe or "source"
+
+
+def sidecar_path(source_path: Path, suffix: str, run_id: str) -> Path:
+    safe_stem = _safe_sidecar_component(source_path.stem or source_path.name or "source")
+    suffix_parts = [part for part in suffix.lstrip(".").split(".") if part]
+    if not suffix_parts:
+        suffix_parts = ["txt"]
+    extension = _safe_sidecar_component(suffix_parts[-1])
+    label_parts = ["ocr", *suffix_parts[:-1]]
+    label = "_".join(_safe_sidecar_component(part) for part in label_parts)
+    return source_path.with_name(f"{safe_stem}_{label}.{extension}")
+
+
 def _sidecar_path(source_path: Path, suffix: str, run_id: str) -> Path:
-    return source_path.with_name(f"{source_path.stem}.ocr{suffix}")
+    return sidecar_path(source_path, suffix, run_id)
+
 
 
 def write_sidecar_outputs(manifest: dict[str, Any], output: dict[str, Any]) -> dict[str, str]:

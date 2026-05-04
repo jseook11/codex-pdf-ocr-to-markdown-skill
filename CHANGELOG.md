@@ -13,3 +13,4 @@ This project follows a simple date-based changelog until versioned releases are 
 - Added cleanup support for removing hidden non-output work artifacts after user confirmation.
 - Renamed the skill from `pdf-vision-ocr-batch` to `pdf-ocr-to-markdown`.
 - Added public repository docs and a copy/paste Codex installation prompt.
+- Changed generated sidecar names from stacked-dot forms to underscore-separated forms, such as `sample_ocr.md` and `sample_ocr_quality.md`.

@@ -3,8 +3,8 @@ __pycache__/
 *.py[cod]
 .ocr_work/
 ocr_output/
-*.ocr.md
-*.ocr.json
-*.ocr.quality.md
+*_ocr.md
+*_ocr.json
+*_ocr_quality.md
 .venv/
 venv/

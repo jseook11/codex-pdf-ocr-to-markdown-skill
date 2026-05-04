@@ -38,6 +38,7 @@ from merge_outputs import (  # noqa: E402
     merge_file_outputs,
     normalize_text_to_markdown,
     page_json_template,
+    sidecar_path,
     write_batch_summary,
     write_json,
     write_page_artifacts,
@@ -187,7 +188,7 @@ def dependency_report() -> dict[str, Any]:
 
 
 def _sidecar_path(source_path: Path, suffix: str, run_id: str) -> Path:
-    return source_path.with_name(f"{source_path.stem}.ocr{suffix}")
+    return sidecar_path(source_path, suffix, run_id)
 
 
 def write_sidecar_outputs(source_path: Path, output: dict[str, Any], run_id: str) -> dict[str, str]:

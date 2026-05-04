@@ -2,7 +2,7 @@
 
 A Codex skill for turning PDFs and images into sidecar Markdown, JSON, and quality reports.
 
-The skill preserves source files. It does not add an OCR layer to PDFs, rewrite PDFs, or create searchable replacement PDFs. Instead, it extracts visible or embedded document content into separate outputs such as `<file>.ocr.md`, `<file>.ocr.json`, and `<file>.ocr.quality.md`.
+The skill preserves source files. It does not add an OCR layer to PDFs, rewrite PDFs, or create searchable replacement PDFs. Instead, it extracts visible or embedded document content into separate outputs such as `<file>_ocr.md`, `<file>_ocr.json`, and `<file>_ocr_quality.md`.
 
 ## Quick Install
 
@@ -53,7 +53,7 @@ When a user asks an agent to install this skill from `https://github.com/jseook1
 2. Copy the repository's `pdf-ocr-to-markdown/` directory to `~/.agents/skills/pdf-ocr-to-markdown/`, unless the user's Codex setup uses `~/.codex/skills`.
 3. If that destination already exists, preserve a timestamped backup or ask before replacing it.
 4. Verify that the installed `SKILL.md` exists and its frontmatter contains `name: pdf-ocr-to-markdown`.
-5. Do not copy generated `.ocr_work/`, `.ocr.md`, `.ocr.json`, `.ocr.quality.md`, `__pycache__/`, or `.DS_Store` files.
+5. Do not copy generated `.ocr_work/`, `*_ocr.md`, `*_ocr.json`, `*_ocr_quality.md`, `__pycache__/`, or `.DS_Store` files.
 6. Report the installed path and tell the user they can invoke `$pdf-ocr-to-markdown`.
 
 ## Usage
@@ -78,10 +78,12 @@ For an input named `sample.pdf`, final user-facing files are written next to the
 
 ```text
 sample.pdf
-sample.ocr.md
-sample.ocr.json
-sample.ocr.quality.md
+sample_ocr.md
+sample_ocr.json
+sample_ocr_quality.md
 ```
+
+Dots inside the source filename are normalized to underscores in generated sidecar names. For example, `sample.v1.pdf` writes `sample_v1_ocr.md`, not `sample.v1.ocr.md`.
 
 Internal artifacts are written under hidden work directories:
 

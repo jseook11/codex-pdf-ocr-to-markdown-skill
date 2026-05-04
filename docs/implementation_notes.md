@@ -47,7 +47,7 @@
 
 - User decisions: Codex should perform visual analysis when it can actually inspect rendered images; completion means sidecar files next to the source file and temporary work cleanup.
 - Change: shortened `SKILL.md` frontmatter description so the core guardrails survive skills-context truncation.
-- Change: `batch_ocr.py` writes sidecar deliverables next to each source file as `<stem>.ocr.md`, `<stem>.ocr.json`, and `<stem>.ocr.quality.md`.
+- Change: `batch_ocr.py` writes sidecar deliverables next to each source file as `<safe_stem>_ocr.md`, `<safe_stem>_ocr.json`, and `<safe_stem>_ocr_quality.md`.
 - Change: batch summaries record `completion_status`, including `text_extraction_complete_visual_pending` when visual routes remain pending.
 - Change: visual prompts and generated page prompts now forbid raw visual JSON unless the rendered image was actually inspected.
 - Change: `merge_outputs.py --cleanup-work` refreshes sidecars after raw visual outputs are merged and removes the work directory.
@@ -59,3 +59,9 @@
 - Change: `batch_ocr.py` now defaults internal run artifacts to `.ocr_work/ocr_output/run_*`, while sidecar outputs remain next to the source files.
 - Change: `cleanup_workdir.py --delete-out-run` can remove both `.ocr_work/run_*` and `.ocr_work/ocr_output/run_*` after sidecars are confirmed.
 - Agent behavior: after OCR completes, ask in the user's language whether to delete hidden non-output work files before running cleanup.
+
+### Sidecar filename safety
+
+- User feedback: generated names like `file.name.ocr.quality.md` look like stacked extensions and can be misread by Finder or downstream tooling.
+- Change: sidecar filenames now replace non-extension dots and separators with `_`, while preserving only the final real output extension. For example, `file.name.pdf` writes `file_name_ocr.md`, `file_name_ocr.json`, and `file_name_ocr_quality.md`.
+- Change: both `batch_ocr.py` and `merge_outputs.py` use the same sidecar path helper so direct text-only runs and later visual merges write the same filenames.

@@ -18,6 +18,25 @@ def load_merge_outputs():
     return module
 
 
+class SidecarFilenameTests(unittest.TestCase):
+    def test_sidecar_filename_uses_underscores_for_non_extension_dots(self) -> None:
+        merge_outputs = load_merge_outputs()
+        source = Path("/tmp/source.name.v1.pdf")
+
+        self.assertEqual(
+            source.with_name("source_name_v1_ocr.md"),
+            merge_outputs._sidecar_path(source, ".md", "run_20260504_120000"),
+        )
+        self.assertEqual(
+            source.with_name("source_name_v1_ocr.json"),
+            merge_outputs._sidecar_path(source, ".json", "run_20260504_120000"),
+        )
+        self.assertEqual(
+            source.with_name("source_name_v1_ocr_quality.md"),
+            merge_outputs._sidecar_path(source, ".quality.md", "run_20260504_120000"),
+        )
+
+
 class BuildPageMarkdownTests(unittest.TestCase):
     def test_content_blocks_render_as_natural_reading_flow(self) -> None:
         merge_outputs = load_merge_outputs()
