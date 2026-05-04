@@ -16,10 +16,10 @@ The default user experience should be: user gives files, Codex runs the bundled 
 If the user asks Codex to OCR/analyze files, do not make them choose pipeline steps. From the user's current working directory, run the bundled script by absolute path:
 
 ```bash
-python3 /path/to/pdf-ocr-to-markdown/scripts/batch_ocr.py file1.pdf file2.pdf image1.png --auto-install-deps
+python3 /path/to/pdf-ocr-to-markdown/scripts/batch_ocr.py file1.pdf file2.pdf image1.png
 ```
 
-For Korean/English documents, the default language hint is already `kor+eng`. Only add options when the user asks for custom output locations, DPI, or work retention. The default internal output root is `.ocr_work/ocr_output`; user-facing outputs are copied next to the source files.
+Dependencies should be installed once during skill installation with `scripts/setup_dependencies.py --install`. For Korean/English documents, the default language hint is already `kor+eng`. Only add options when the user asks for custom output locations, DPI, dependency repair, or work retention. The default internal output root is `.ocr_work/ocr_output`; user-facing outputs are copied next to the source files.
 
 Dry-run for skill verification:
 
@@ -38,13 +38,13 @@ Use `--keep-work` or `--no-cleanup` internally when pages need a surrounding Cod
 When a user provides files and says things like "OCR this", "analyze this PDF", "process these PDFs", or "extract everything":
 
 1. Treat the file paths as the only required input.
-2. Run with automatic setup from the user's current working directory, using the absolute path to this skill's script:
+2. Run from the user's current working directory, using the absolute path to this skill's script. Do not add `--auto-install-deps` during normal skill use; dependency setup belongs to installation.
 
    ```bash
-   python3 /path/to/pdf-ocr-to-markdown/scripts/batch_ocr.py <files...> --keep-work --auto-install-deps
+   python3 /path/to/pdf-ocr-to-markdown/scripts/batch_ocr.py <files...> --keep-work
    ```
 
-3. If dependency installation requires approval in the current environment, request it once and continue after installation. Do not ask the user to manually type pip commands.
+3. If the run fails because dependencies are missing, run `python3 /path/to/pdf-ocr-to-markdown/scripts/setup_dependencies.py --check` and explain that installation was incomplete. Only run `--install` as a repair step after user approval in the current environment. Do not silently install dependencies on every OCR request.
 4. Open `.ocr_work/ocr_output/run_YYYYMMDD_HHMMSS/batch_summary.json` and each file's `metadata/route_report.json`.
 5. If all pages are `text_only`, return the sidecar output paths next to each source file. The status is `complete`.
 6. If any page is routed to `visual_focus`, `verify_text_and_visual`, or `full_vision_ocr`, inspect `metadata/prompt_queue.json` and `metadata/visual_pass_instructions.md`.
@@ -77,7 +77,7 @@ Run the batch script first unless the user asks for a specific lower-level step.
 
 ```text
 input file list
--> setup dependency check / install
+-> dependency readiness check
 -> run directory creation
 -> file validation
 -> PDF text extraction
@@ -93,7 +93,7 @@ input file list
 
 The main script:
 
-1. Checks and, with `--auto-install-deps`, installs missing Python packages using `scripts/setup_dependencies.py`.
+1. Checks local dependency readiness. It installs missing Python packages only when `--auto-install-deps` is explicitly used as a repair or direct-script convenience.
 2. Validates every path from positional inputs, `--files`, and/or `--file-list`.
 3. Creates unique `.ocr_work/ocr_output/run_YYYYMMDD_HHMMSS/` and `.ocr_work/run_YYYYMMDD_HHMMSS/` directories.
 4. Extracts embedded PDF text page-by-page with `pdfplumber` or `pypdf`.
@@ -341,7 +341,7 @@ Preferred local dependencies:
 - `pymupdf` for rendering PDFs
 - `Pillow` for image metadata
 
-If dependencies are missing, scripts should fail with installation guidance rather than obscure tracebacks. Avoid network access unless the user explicitly allows dependency installation.
+Dependencies should be installed once when the skill is installed, not during every OCR request. If dependencies are missing, scripts should fail with installation guidance rather than obscure tracebacks. Avoid network access unless the user explicitly allows dependency installation.
 
 Setup check only:
 
@@ -355,7 +355,7 @@ Setup install:
 python3 scripts/setup_dependencies.py --install
 ```
 
-In normal skill use, Codex should prefer `batch_ocr.py --auto-install-deps` so setup happens before processing and the user only supplies files.
+In normal skill use, Codex should call `batch_ocr.py` without `--auto-install-deps`. Reserve `--auto-install-deps` for explicit repair, direct-script convenience, or a user-approved recovery path after `setup_dependencies.py --check` reports missing packages.
 
 ## Bundled Scripts
 

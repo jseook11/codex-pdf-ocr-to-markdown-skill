@@ -70,7 +70,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--keep-work", action="store_true", help="Keep intermediate artifacts")
     parser.add_argument("--force-full-vision", action="store_true", help="Route every page to full_vision_ocr")
     parser.add_argument("--no-cleanup", action="store_true", help="Alias for --keep-work")
-    parser.add_argument("--auto-install-deps", action="store_true", help="Install missing Python dependencies before processing")
+    parser.add_argument("--auto-install-deps", action="store_true", help="Repair missing Python dependencies before processing")
     parser.add_argument("--dry-run", action="store_true", help="Plan the run without rendering or vision processing")
     return parser.parse_args()
 

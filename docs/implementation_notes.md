@@ -32,9 +32,9 @@
 
 - User feedback: dependency installation should be part of the skill's setup phase, not a separate remembered manual step.
 - Change: added `scripts/setup_dependencies.py` to check/install `pdfplumber`, `pypdf`, `pymupdf`, and `Pillow`.
-- Change: added `batch_ocr.py --auto-install-deps`, which runs setup before real processing.
-- Change: `SKILL.md` now tells Codex to use `--auto-install-deps` during normal skill execution and request install approval only if the runtime requires it.
-- Verification: after network escalation, `setup_dependencies.py --install` installed the required Python packages locally; `setup_dependencies.py --check` reports all required modules available; `batch_ocr.py examples/sample_text.pdf --auto-install-deps` completed a real one-page PDF run with extraction, rendering, classification, final artifacts, and no errors.
+- Change: added `batch_ocr.py --auto-install-deps` as an explicit repair/direct-script convenience.
+- Change: installation docs now tell agents to run setup once after copying the skill; normal skill execution omits `--auto-install-deps`.
+- Verification: after network escalation, `setup_dependencies.py --install` installed the required Python packages locally; `setup_dependencies.py --check` reports all required modules available; `batch_ocr.py examples/sample_text.pdf --auto-install-deps` completed a one-page repair-path smoke run with extraction, rendering, classification, final artifacts, and no errors.
 
 ### Output meaning correction
 
@@ -65,3 +65,9 @@
 - User feedback: generated names like `file.name.ocr.quality.md` look like stacked extensions and can be misread by Finder or downstream tooling.
 - Change: sidecar filenames now replace non-extension dots and separators with `_`, while preserving only the final real output extension. For example, `file.name.pdf` writes `file_name_ocr.md`, `file_name_ocr.json`, and `file_name_ocr_quality.md`.
 - Change: both `batch_ocr.py` and `merge_outputs.py` use the same sidecar path helper so direct text-only runs and later visual merges write the same filenames.
+
+### Install-time dependency setup
+
+- User feedback: dependency installation should be part of skill installation rather than a repeated layer every time the skill is invoked.
+- Change: README install prompts now instruct agents to run `scripts/setup_dependencies.py --install` once after copying the skill, then verify with `--check`.
+- Change: normal SKILL usage no longer includes `--auto-install-deps`; that option remains available only for explicit repair or direct-script convenience.

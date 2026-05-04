@@ -9,7 +9,7 @@ The skill preserves source files. It does not add an OCR layer to PDFs, rewrite 
 Copy and paste this into Codex:
 
 ```text
-Install the Codex skill from https://github.com/jseook11/codex-pdf-ocr-to-markdown-skill. Copy the repository's `pdf-ocr-to-markdown` skill folder into my user Codex skills directory, preferably `~/.agents/skills/pdf-ocr-to-markdown`. If my Codex setup uses `~/.codex/skills`, use that instead. Verify that the installed `SKILL.md` has `name: pdf-ocr-to-markdown`, reload skills if needed, and tell me when it is ready to use.
+Install the Codex skill from https://github.com/jseook11/codex-pdf-ocr-to-markdown-skill. Copy the repository's `pdf-ocr-to-markdown` skill folder into my user Codex skills directory, preferably `~/.agents/skills/pdf-ocr-to-markdown`. If my Codex setup uses `~/.codex/skills`, use that instead. After copying, run the installed skill's `scripts/setup_dependencies.py --install` once and verify it with `scripts/setup_dependencies.py --check`. If package installation needs approval, ask me during installation. Verify that the installed `SKILL.md` has `name: pdf-ocr-to-markdown`, reload skills if needed, and tell me when it is ready to use.
 ```
 
 ## Features
@@ -34,6 +34,8 @@ cd codex-pdf-ocr-to-markdown-skill
 
 mkdir -p ~/.agents/skills
 cp -R pdf-ocr-to-markdown ~/.agents/skills/pdf-ocr-to-markdown
+python3 ~/.agents/skills/pdf-ocr-to-markdown/scripts/setup_dependencies.py --install
+python3 ~/.agents/skills/pdf-ocr-to-markdown/scripts/setup_dependencies.py --check
 ```
 
 If your Codex installation still uses the legacy `~/.codex/skills` location, copy the folder there instead:
@@ -41,6 +43,8 @@ If your Codex installation still uses the legacy `~/.codex/skills` location, cop
 ```bash
 mkdir -p ~/.codex/skills
 cp -R pdf-ocr-to-markdown ~/.codex/skills/pdf-ocr-to-markdown
+python3 ~/.codex/skills/pdf-ocr-to-markdown/scripts/setup_dependencies.py --install
+python3 ~/.codex/skills/pdf-ocr-to-markdown/scripts/setup_dependencies.py --check
 ```
 
 After installation, ask Codex to use `$pdf-ocr-to-markdown` on PDFs or images.
@@ -52,9 +56,11 @@ When a user asks an agent to install this skill from `https://github.com/jseook1
 1. Clone or download the repository into a temporary location.
 2. Copy the repository's `pdf-ocr-to-markdown/` directory to `~/.agents/skills/pdf-ocr-to-markdown/`, unless the user's Codex setup uses `~/.codex/skills`.
 3. If that destination already exists, preserve a timestamped backup or ask before replacing it.
-4. Verify that the installed `SKILL.md` exists and its frontmatter contains `name: pdf-ocr-to-markdown`.
-5. Do not copy generated `.ocr_work/`, `*_ocr.md`, `*_ocr.json`, `*_ocr_quality.md`, `__pycache__/`, or `.DS_Store` files.
-6. Report the installed path and tell the user they can invoke `$pdf-ocr-to-markdown`.
+4. From the installed skill directory, run `python3 scripts/setup_dependencies.py --install`, then `python3 scripts/setup_dependencies.py --check`.
+5. If package installation requires network or pip approval, ask during installation rather than deferring dependency setup to every skill invocation.
+6. Verify that the installed `SKILL.md` exists and its frontmatter contains `name: pdf-ocr-to-markdown`.
+7. Do not copy generated `.ocr_work/`, `*_ocr.md`, `*_ocr.json`, `*_ocr_quality.md`, `__pycache__/`, or `.DS_Store` files.
+8. Report the installed path, dependency-check result, and tell the user they can invoke `$pdf-ocr-to-markdown`.
 
 ## Usage
 
@@ -67,7 +73,7 @@ Use $pdf-ocr-to-markdown to OCR these files into Markdown and JSON.
 Direct script invocation from the installed skill folder:
 
 ```bash
-python3 scripts/batch_ocr.py path/to/file.pdf --auto-install-deps
+python3 scripts/batch_ocr.py path/to/file.pdf
 ```
 
 For Korean and English documents, the default language hint is `kor+eng`.
